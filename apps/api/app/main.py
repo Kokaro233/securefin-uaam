@@ -6,10 +6,13 @@ from os import environ
 from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
 
+from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.customer import router as customer_router
 from app.api.v1.errors import install_errors
 from app.api.v1.mfa import router as mfa_router
 from app.api.v1.sessions import router as session_router
+from app.api.v1.staff import router as staff_router
 from app.integrations.database.session import Database
 from app.integrations.kms.signing import KmsSigning, LocalSigning
 from app.integrations.kms.totp import KmsTotpCipher, LocalTotpCipher
@@ -111,4 +114,7 @@ async def versioned_live():
 v1.include_router(auth_router)
 v1.include_router(mfa_router)
 v1.include_router(session_router)
+v1.include_router(customer_router)
+v1.include_router(staff_router)
+v1.include_router(admin_router)
 app.include_router(v1)

@@ -1,0 +1,97 @@
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.api.v1.auth import Result, limit
+from app.api.v1.customer import Actor
+from app.api.v1.mfa import Ticket
+from app.api.v1.schemas import Page, PageParams
+from app.api.v1.sessions import bearer, service, unavailable
+from app.integrations.redis.sessions import SessionUnavailable
+from app.modules.authorization.admin import change_user
+from app.modules.authorization.policy import Permission, require
+from app.modules.identity.models import SecurityEvent, User
+from app.modules.identity.repository import admin_directory, event_summary, page
+
+router = APIRouter(prefix="/admin")
+
+
+class AdminUser(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    email: EmailStr = Field(validation_alias="email_normalized")
+    full_name: str
+    role: str
+    status: str
+    email_verified: bool
+
+
+class AuditEvent(BaseModel):
+    event_id: UUID
+    request_id: UUID
+    actor_id: UUID | None
+    event_type: str
+    result: str
+    occurred_at: datetime
+
+
+class AdminAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    step_up: Ticket
+
+
+class RoleChange(AdminAction):
+    role: Literal["Customer", "Support_Staff", "System_Admin"]
+
+
+class StatusChange(AdminAction):
+    status: Literal["ACTIVE", "DISABLED"]
+
+
+@router.get("/users")
+async def users(request: Request, actor: Actor, params: Annotated[PageParams, Query()]) -> Page[AdminUser]:
+    require(actor, Permission.LIST_USERS)
+    async with request.app.state.database.transaction() as session:
+        rows, total = await page(session, admin_directory(), params, User.id)
+        return Page(data=[AdminUser.model_validate(row) for row in rows], page=params.page, size=params.size, total=total)
+
+
+@router.get("/audit-events")
+async def events(request: Request, actor: Actor, params: Annotated[PageParams, Query()]) -> Page[AuditEvent]:
+    require(actor, Permission.VIEW_AUDIT)
+    async with request.app.state.database.transaction() as session:
+        rows, total = await page(
+            session, event_summary(), params, SecurityEvent.occurred_at.desc(), SecurityEvent.event_id,
+        )
+        return Page(data=[AuditEvent.model_validate(row) for row in rows], page=params.page, size=params.size, total=total)
+
+
+async def mutate(request, actor, target_id, permission, value, proof):
+    require(actor, permission)
+    sessions = service(request)
+    await limit(sessions.mfa.auth, request, "admin-" + permission.value, str(actor.id))
+    try:
+        target = await change_user(
+            sessions, actor, bearer(request), target_id, permission, value, proof, request.state.request_id,
+        )
+    except SessionUnavailable:
+        raise unavailable(request) from None
+    return Result(data=AdminUser.model_validate(target))
+
+
+@router.patch("/users/{user_id}/role")
+async def set_role(user_id: UUID, form: RoleChange, request: Request, actor: Actor) -> Result[AdminUser]:
+    return await mutate(request, actor, user_id, Permission.CHANGE_ROLE, form.role, form.step_up)
+
+
+@router.patch("/users/{user_id}/status")
+async def set_status(user_id: UUID, form: StatusChange, request: Request, actor: Actor) -> Result[AdminUser]:
+    return await mutate(request, actor, user_id, Permission.CHANGE_STATUS, form.status, form.step_up)
+
+
+@router.post("/users/{user_id}/sessions/revoke")
+async def revoke_sessions(user_id: UUID, form: AdminAction, request: Request, actor: Actor) -> Result[AdminUser]:
+    return await mutate(request, actor, user_id, Permission.REVOKE_SESSIONS, None, form.step_up)
