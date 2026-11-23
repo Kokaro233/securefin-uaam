@@ -85,6 +85,17 @@ def test_sessions_require_mfa_and_current_redis_and_database_state(monkeypatch, 
             claims = sessions.tokens.verify(token)[1]
             ttl = await sessions.store.redis.ttl(sessions.store.key(claims["jti"]))
             assert 890 <= ttl <= 900
+            other, other_claims = await sessions.tokens.issue(user)
+            owner = f"{user.id}:{user.auth_version}"
+            await sessions.store.create(other_claims["jti"], other, other_claims["exp"], owner)
+            headers = {"Authorization": f"Bearer {token}"}
+            listed = await client.get("/v1/me/sessions", headers=headers)
+            assert {entry["id"]: entry["current"] for entry in listed.json()["data"]} == {
+                claims["jti"]: True, other_claims["jti"]: False,
+            }
+            assert (await client.delete("/v1/me/sessions/" + other_claims["jti"], headers=headers)).status_code == 204
+            assert (await me(other)).status_code == 401
+            assert (await me(token)).status_code == 200
             with monkeypatch.context() as scoped:
                 broken = AsyncMock(side_effect=RedisConnectionError("redis fixture"))
                 scoped.setattr(sessions.store.redis, "get", broken)
