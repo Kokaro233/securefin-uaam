@@ -21,7 +21,8 @@ class Sessions:
                 return None
             challenge.consumed_at = now
         # I commit the consumption before enabling the bearer token. If the Redis write fails, the user just has to sign in again.
-        await self.store.create(claims["jti"], token, claims["exp"])
+        owner = f"{claims['sub']}:{claims['auth_version']}"
+        await self.store.create(claims["jti"], token, claims["exp"], owner)
         return {"token": token, "expires_at": claims["exp"]}
 
     async def current(self, token):
