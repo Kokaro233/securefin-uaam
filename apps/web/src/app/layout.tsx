@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./securefin.css";
 
 export const metadata: Metadata = {
   title: "SecureFin",
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><a className="skip" href="#main">Skip to content</a>{children}</body>
     </html>
   );
 }
