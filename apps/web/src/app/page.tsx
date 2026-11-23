@@ -1,5 +1,5 @@
-import { AuthFrame } from "./ui";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <AuthFrame><h1>SecureFin</h1></AuthFrame>;
+  redirect("/login");
 }
