@@ -89,9 +89,3 @@ async def verify_totp(form: Totp, request: Request) -> Result[FactorVerified]:
 @router.post("/mfa/recovery/verify")
 async def verify_recovery(form: Recovery, request: Request) -> Result[FactorVerified]:
     return await verify(form, request, recovery=True)
-
-
-@router.get("/me")
-async def me():
-    # M4 adds the only credential accepted for this route: a verified session.
-    raise HTTPException(401)

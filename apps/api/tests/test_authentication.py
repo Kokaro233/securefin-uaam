@@ -105,6 +105,7 @@ def test_authentication_lifecycle(monkeypatch, caplog):
             assert (await post("password-reset/request", {"email": missing})).json() == reset_requested.json()
             token = inbox.messages[-1][1]
             assert token not in reset_requested.text
+            version_before_reset = (await find_user()).auth_version
             payload = address | {"token": token, "password": new_password}
             async with app.state.database.transaction() as session:
                 await session.execute(update(EmailChallenge).where(
@@ -118,7 +119,7 @@ def test_authentication_lifecycle(monkeypatch, caplog):
             assert (await post("password-reset/confirm", payload)).status_code == 200
             assert (await post("password-reset/confirm", payload)).status_code == 400
             updated = await find_user()
-            assert updated.auth_version == user.auth_version + 1
+            assert updated.auth_version == version_before_reset + 1
             assert updated.status == "MFA_ENROLLMENT_REQUIRED"
             async with app.state.database.transaction() as session:
                 old_ticket = await session.scalar(select(EmailChallenge).where(
