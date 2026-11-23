@@ -12,7 +12,7 @@ type Send = <T>(path: string, body: Body) => Promise<T>;
 export function MfaForm({ pending, send, onVerified, onEnrolled }: {
   pending: Pending;
   send: Send;
-  onVerified: (proof: Proof) => void;
+  onVerified: (proof: Proof) => void | Promise<void>;
   onEnrolled: () => void;
 }) {
   const [setup, setSetup] = useState<Setup>();
@@ -49,7 +49,7 @@ export function MfaForm({ pending, send, onVerified, onEnrolled }: {
         setCodes(result.recovery_codes);
       } else {
         const path = recovery ? "/v1/mfa/recovery/verify" : "/v1/auth/login/mfa";
-        onVerified(await send<Proof>(path, { ...body, code }));
+        await onVerified(await send<Proof>(path, { ...body, code }));
       }
     } catch {
       setError("That code didn’t work. Try a new code or sign in again if the request has expired.");
