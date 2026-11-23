@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -50,11 +51,15 @@ class User(Base):
 
 class EmailChallenge(Base):
     __tablename__ = "email_challenges"
-    __table_args__ = (CheckConstraint("attempts >= 0", name="ck_email_challenges_attempts"),)
+    __table_args__ = (
+        CheckConstraint("attempts >= 0", name="ck_email_challenges_attempts"),
+        Index("ix_email_challenges_user_purpose_created", "user_id", "purpose", "created_at"),
+    )
     challenge_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     otp_hmac: Mapped[str] = mapped_column(String(128))
     purpose: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
     attempts: Mapped[int] = mapped_column(server_default=text("0"))
     consumed_at: Mapped[datetime | None]

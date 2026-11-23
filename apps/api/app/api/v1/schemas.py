@@ -12,16 +12,19 @@ from pydantic import (
 )
 
 
-class IdentityRequest(BaseModel):
+class EmailRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     email: Annotated[EmailStr, Field(max_length=254)]
-    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
 
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
         return value.lower()
+
+
+class IdentityRequest(EmailRequest):
+    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
 
 
 class RegisterRequest(IdentityRequest):

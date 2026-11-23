@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
 port=${M1_TEST_PORT:-15432}
+redis_port=${M2_REDIS_PORT:-16379}
 pg="securefin-m1-pg-$$"
 redis="securefin-m1-redis-$$"
 db=securefin_m1_test
@@ -19,7 +20,7 @@ fi
     --tmpfs /var/lib/postgresql/data -e "POSTGRES_DB=$db" \
     -e "POSTGRES_PASSWORD=$admin_password" postgres:17-alpine >/dev/null
 trap '"${docker_cmd[@]}" stop "$pg" >/dev/null 2>&1 || true' EXIT
-"${docker_cmd[@]}" run -d --rm --name "$redis" --tmpfs /data redis:7-alpine >/dev/null
+"${docker_cmd[@]}" run -d --rm --name "$redis" -p "127.0.0.1:$redis_port:6379" --tmpfs /data redis:7-alpine >/dev/null
 trap '"${docker_cmd[@]}" stop "$pg" "$redis" >/dev/null 2>&1 || true' EXIT
 
 for attempt in {1..30}; do
@@ -35,6 +36,7 @@ done
 
 export MIGRATION_DATABASE_URL="postgresql+asyncpg://securefin_migration:$migration_password@127.0.0.1:$port/$db"
 export M1_TEST_DATABASE_URL="postgresql+asyncpg://securefin_runtime:$runtime_password@127.0.0.1:$port/$db"
+export M2_TEST_REDIS_URL="redis://127.0.0.1:$redis_port/0"
 cd apps/api
 "$root/.venv/bin/alembic" upgrade head
 "$root/.venv/bin/alembic" current
