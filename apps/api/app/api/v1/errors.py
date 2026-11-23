@@ -43,6 +43,8 @@ def install_errors(app: FastAPI):
             log.error("Request %s failed (%s)", request.state.request_id, type(exc).__name__)
             response = error_response(request, 500)
         response.headers["X-Request-ID"] = str(request.state.request_id)
+        if request.url.path.startswith("/v1/auth/"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(RequestValidationError)
