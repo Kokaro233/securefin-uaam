@@ -72,6 +72,9 @@ class MfaCredential(Base):
     key_version: Mapped[str] = mapped_column(String(100))
     enabled_at: Mapped[datetime | None]
     last_accepted_step: Mapped[int | None]
+    enrollment_challenge_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("email_challenges.challenge_id", ondelete="SET NULL", name="fk_mfa_enrollment_challenge"),
+    )
 
 
 class MfaRecoveryCode(Base):

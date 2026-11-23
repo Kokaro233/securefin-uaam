@@ -13,6 +13,7 @@ from app.modules.email_verification.challenges import (
     MFA_ENROLL,
     MFA_LOGIN,
     MFA_PURPOSES,
+    MFA_VERIFIED,
     RESET,
     Challenges,
 )
@@ -79,6 +80,7 @@ class Authentication:
             if not user.email_verified or user.status not in VERIFIED:
                 return None
             purpose = MFA_ENROLL if user.status == ENROLL else MFA_LOGIN
+            await self.challenges.invalidate(session, user.id, (MFA_VERIFIED,), datetime.now(UTC))
             challenge_id, ticket = await self.challenges.issue(session, user, purpose)
             return {"status": "MFA_PENDING", "purpose": purpose, "challenge_id": challenge_id, "ticket": ticket}
 
