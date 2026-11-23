@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from starlette.exceptions import HTTPException
 
 from app.api.v1.auth import Result, limit
 from app.api.v1.customer import Actor
@@ -38,6 +39,10 @@ class AuditEvent(BaseModel):
     occurred_at: datetime
 
 
+class AuditPage(PageParams):
+    request_id: UUID | None = None
+
+
 class AdminAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     step_up: Ticket
@@ -59,12 +64,25 @@ async def users(request: Request, actor: Actor, params: Annotated[PageParams, Qu
         return Page(data=[AdminUser.model_validate(row) for row in rows], page=params.page, size=params.size, total=total)
 
 
+@router.get("/users/{user_id}")
+async def user_detail(user_id: UUID, request: Request, actor: Actor) -> Result[AdminUser]:
+    require(actor, Permission.LIST_USERS)
+    async with request.app.state.database.transaction() as session:
+        row = (await session.execute(admin_directory().where(User.id == user_id))).mappings().one_or_none()
+        if row is None:
+            raise HTTPException(404)
+        return Result(data=AdminUser.model_validate(row))
+
+
 @router.get("/audit-events")
-async def events(request: Request, actor: Actor, params: Annotated[PageParams, Query()]) -> Page[AuditEvent]:
+async def events(request: Request, actor: Actor, params: Annotated[AuditPage, Query()]) -> Page[AuditEvent]:
     require(actor, Permission.VIEW_AUDIT)
+    query = event_summary()
+    if params.request_id is not None:
+        query = query.where(SecurityEvent.request_id == params.request_id)
     async with request.app.state.database.transaction() as session:
         rows, total = await page(
-            session, event_summary(), params, SecurityEvent.occurred_at.desc(), SecurityEvent.event_id,
+            session, query, params, SecurityEvent.occurred_at.desc(), SecurityEvent.event_id,
         )
         return Page(data=[AuditEvent.model_validate(row) for row in rows], page=params.page, size=params.size, total=total)
 
