@@ -75,7 +75,9 @@ with httpx.Client(base_url='https://localhost:8443', verify=context, trust_env=F
             save(state)
             print('Normal password/TOTP login succeeded. Check the second real email for the reset credential.')
         else:
-            new_password = token_urlsafe(32)
+            new_password = state.setdefault('pending_password', token_urlsafe(32))
+            # I keep the candidate locally in case the gateway loses the response after a commit.
+            save(state)
             payload = {'email': state['email'], 'token': args.code, 'password': new_password}
             remember(state, 'reset_confirmed', post('/auth/password-reset/confirm', payload))
             old = client.get('/v1/me', headers={'Authorization': 'Bearer ' + state['old_session']})
