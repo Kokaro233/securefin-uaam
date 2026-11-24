@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -14,8 +15,9 @@ from app.api.v1.schemas import (
 from app.modules.authentication.service import Authentication
 from app.modules.email_verification.challenges import EMAIL_OTP, RESET
 
+log = logging.getLogger("securefin.auth")
 router = APIRouter(prefix="/auth", responses={
-    code: {"model": ErrorResponse} for code in (400, 401, 422, 429, 500, 503)
+    code: {"model": ErrorResponse} for code in (400, 401, 413, 415, 422, 429, 500, 503)
 })
 
 
@@ -55,7 +57,12 @@ Auth = Annotated[Authentication, Depends(get_auth)]
 
 
 async def limit(auth, request, action, email):
-    await auth.limiter.check(action, request.client.host if request.client else "unknown", email)
+    try:
+        await auth.limiter.check(action, request.client.host if request.client else "unknown", email)
+    except HTTPException as exc:
+        if exc.status_code == 503:
+            log.warning("Auth rate limiter unavailable for request %s", request.state.request_id)
+        raise
 
 
 def queue_mail(auth, tasks, request, email, result, purpose):
