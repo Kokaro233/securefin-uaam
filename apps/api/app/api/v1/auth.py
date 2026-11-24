@@ -21,6 +21,7 @@ router = APIRouter(prefix="/auth", responses={
 
 class VerifyEmail(EmailRequest):
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+    password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
 
 
 class ResetPassword(EmailRequest):
@@ -29,7 +30,7 @@ class ResetPassword(EmailRequest):
 
 
 class Status(BaseModel):
-    status: Literal["ACCEPTED", "EMAIL_VERIFIED", "PASSWORD_RESET", "EMAIL_VERIFICATION_REQUIRED"]
+    status: Literal["ACCEPTED", "EMAIL_VERIFIED", "PASSWORD_RESET"]
 
 
 class MfaPending(BaseModel):
@@ -68,7 +69,7 @@ async def register(form: RegisterRequest, request: Request, tasks: BackgroundTas
     if not auth.mailer.ready(EMAIL_OTP):
         raise HTTPException(503)
     await limit(auth, request, "register", form.email)
-    result = await auth.register(form.email, form.full_name, form.password.get_secret_value())
+    result = await auth.register(form.email, form.full_name)
     queue_mail(auth, tasks, request, form.email, result, EMAIL_OTP)
     return Result(data=Status(status="ACCEPTED"))
 
@@ -86,7 +87,7 @@ async def send_otp(form: EmailRequest, request: Request, tasks: BackgroundTasks,
 @router.post("/email-otp/verify")
 async def verify_otp(form: VerifyEmail, request: Request, auth: Auth) -> Result[Status]:
     await limit(auth, request, "otp-verify", form.email)
-    if not await auth.verify_email(form.email, form.code):
+    if not await auth.verify_email(form.email, form.code, form.password.get_secret_value()):
         raise HTTPException(400)
     return Result(data=Status(status="EMAIL_VERIFIED"))
 

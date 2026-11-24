@@ -46,6 +46,7 @@ def test_authentication_lifecycle(monkeypatch, caplog):
         missing = f"{uuid4().hex}@example.org"
         password = "first example passphrase"
         new_password = "second example passphrase"
+        unverified_password = "unverified signup passphrase"
         auth = {"email": email, "password": password}
         address = {"email": email}
         async with lifespan(app), AsyncClient(
@@ -70,7 +71,7 @@ def test_authentication_lifecycle(monkeypatch, caplog):
                         EmailChallenge.consumed_at.is_(None),
                     ).values(**values))
 
-            registered = await post("register", auth | {"full_name": "M2 Fixture"})
+            registered = await post("register", address | {"full_name": "M2 Fixture", "password": unverified_password})
             assert registered.status_code == 202
             assert registered.json() == {"data": {"status": "ACCEPTED"}}
             user = await find_user()
@@ -81,24 +82,23 @@ def test_authentication_lifecycle(monkeypatch, caplog):
             assert (await post("register", auth | {"full_name": "Duplicate"})).json() == registered.json()
             assert (await post("email-otp/send", address)).status_code == 202
             assert len(inbox.messages) == 1
-            pending = await post("login/password", auth)
-            assert pending.json() == {"data": {"status": "EMAIL_VERIFICATION_REQUIRED"}}
-            assert (await post("email-otp/verify", address | {"code": f"{(int(first_code) + 1) % 1_000_000:06d}"})).status_code == 400
+            assert (await post("login/password", address | {"password": unverified_password})).status_code == 401
+            assert (await post("email-otp/verify", auth | {"code": f"{(int(first_code) + 1) % 1_000_000:06d}"})).status_code == 400
             now = datetime.now(UTC)
             await age_otp(user, expires_at=now - timedelta(seconds=1), created_at=now - timedelta(seconds=61))
-            assert (await post("email-otp/verify", address | {"code": first_code})).status_code == 400
+            assert (await post("email-otp/verify", auth | {"code": first_code})).status_code == 400
             assert (await post("email-otp/send", address)).status_code == 202
             second_code = inbox.messages[-1][1]
             assert second_code != first_code
-            assert (await post("email-otp/verify", address | {"code": first_code})).status_code == 400
+            assert (await post("email-otp/verify", auth | {"code": first_code})).status_code == 400
             attempts = await asyncio.gather(*[
-                post("email-otp/verify", address | {"code": second_code}) for _ in range(2)
+                post("email-otp/verify", auth | {"code": second_code}) for _ in range(2)
             ])
             assert sorted(reply.status_code for reply in attempts) == [200, 400]
             login = (await post("login/password", auth)).json()["data"]
             assert set(login) == {"status", "purpose", "challenge_id", "ticket"}
             assert (login["status"], login["purpose"]) == ("MFA_PENDING", MFA_ENROLL)
-            invalid = await post("login/password", address | {"password": "bad"})
+            invalid = await post("login/password", address | {"password": unverified_password})
             absent = await post("login/password", {"email": missing, "password": "bad"})
             assert invalid.status_code == absent.status_code == 401
             assert {k: v for k, v in invalid.json()["error"].items() if k != "request_id"} == {

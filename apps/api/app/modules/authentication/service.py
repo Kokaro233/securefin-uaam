@@ -49,11 +49,10 @@ class Authentication:
             return now + timedelta(seconds=LIFETIME[purpose]), issued[1]
         return None
 
-    async def register(self, email, full_name, password):
-        encoded = await run_sync(self.hasher.hash, password, limiter=self.slots)
+    async def register(self, email, full_name):
         async with self.database.transaction() as session:
             user = await session.scalar(insert(User).values(
-                email_normalized=email, full_name=full_name, password_hash=encoded,
+                email_normalized=email, full_name=full_name, password_hash=self.dummy_hash,
             ).on_conflict_do_nothing(index_elements=[User.email_normalized]).returning(User))
             if user is not None:
                 return await self.email_challenge(session, user, EMAIL_OTP)
@@ -67,25 +66,25 @@ class Authentication:
                 return await self.email_challenge(session, user, purpose, cooldown=True)
         return None
 
-    async def verify_email(self, email, code):
+    async def verify_email(self, email, code, password):
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
             if not user or user.status != PENDING:
                 return False
             if not await self.challenges.consume(session, user, EMAIL_OTP, code):
                 return False
+            # I only set the real password after the user proves they own the mailbox.
+            user.password_hash = await run_sync(self.hasher.hash, password, limiter=self.slots)
+            user.password_changed_at = datetime.now(UTC)
             user.email_verified, user.status = True, ENROLL
         return True
 
     async def login(self, email, password):
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
-            encoded = user.password_hash if user else self.dummy_hash
-            if not await run_sync(self.verify, encoded, password, limiter=self.slots) or not user:
-                return None
-            if user.status == PENDING:
-                return {"status": "EMAIL_VERIFICATION_REQUIRED"}
-            if not user.email_verified or user.status not in VERIFIED:
+            eligible = user is not None and user.email_verified and user.status in VERIFIED
+            encoded = user.password_hash if eligible else self.dummy_hash
+            if not await run_sync(self.verify, encoded, password, limiter=self.slots) or not eligible:
                 return None
             purpose = MFA_ENROLL if user.status == ENROLL else MFA_LOGIN
             await self.challenges.invalidate(session, user.id, (MFA_VERIFIED,), datetime.now(UTC))
