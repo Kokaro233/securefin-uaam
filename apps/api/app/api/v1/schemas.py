@@ -27,9 +27,9 @@ class IdentityRequest(EmailRequest):
     password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
 
 
-class RegisterRequest(IdentityRequest):
+class RegisterRequest(EmailRequest):
     full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-    password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
+    password: Annotated[SecretStr, Field(min_length=12, max_length=128)] | None = None
 
 
 class PublicUser(BaseModel):
