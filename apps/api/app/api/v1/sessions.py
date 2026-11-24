@@ -8,6 +8,7 @@ from starlette.exceptions import HTTPException
 from app.api.v1.auth import Result, limit
 from app.api.v1.mfa import Ticket
 from app.api.v1.schemas import ErrorResponse, PublicUser
+from app.deployment import cloud
 from app.integrations.redis.sessions import SessionUnavailable
 
 log = logging.getLogger("securefin.sessions")
@@ -24,6 +25,9 @@ def service(request):
 
 
 def bearer(request):
+    if cloud():
+        headers = request.headers.getlist("x-securefin-user-token")
+        return headers[0] if len(headers) == 1 and headers[0] else None
     headers = request.headers.getlist("Authorization")
     if len(headers) != 1:
         return None

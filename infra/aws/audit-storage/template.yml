@@ -141,9 +141,12 @@ Resources:
 Outputs:
   AuditBucket:
     Value: !Ref Bucket
+    Export: {Name: !Sub '${AWS::StackName}-Bucket'}
   AuditBucketOwner:
     Value: !Ref AWS::AccountId
   AuditWorkerTaskRole:
     Value: !GetAtt WorkerRole.Arn
+    Export: {Name: !Sub '${AWS::StackName}-WorkerRole'}
   AuditWorkerLogGroup:
     Value: !Ref WorkerLogs
+    Export: {Name: !Sub '${AWS::StackName}-WorkerLogs'}

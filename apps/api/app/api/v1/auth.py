@@ -12,6 +12,7 @@ from app.api.v1.schemas import (
     IdentityRequest,
     RegisterRequest,
 )
+from app.deployment import source_ip
 from app.modules.authentication.service import Authentication
 from app.modules.email_verification.challenges import EMAIL_OTP, RESET
 
@@ -58,7 +59,7 @@ Auth = Annotated[Authentication, Depends(get_auth)]
 
 async def limit(auth, request, action, email):
     try:
-        await auth.limiter.check(action, request.client.host if request.client else "unknown", email)
+        await auth.limiter.check(action, source_ip(request), email)
     except HTTPException as exc:
         if exc.status_code == 503:
             log.warning("Auth rate limiter unavailable for request %s", request.state.request_id)

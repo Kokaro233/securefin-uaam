@@ -11,7 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.integrations.database.session import Database
+from app.integrations.database.session import Database, database_url
 from app.integrations.storage.audit import Archive, ArchiveUnverified
 from app.modules.audit.service import digest, legacy_payload
 from app.modules.identity.models import AuditOutbox, SecurityEvent
@@ -104,7 +104,10 @@ async def main():
     archive = Archive(environ["AUDIT_S3_BUCKET"], environ["AUDIT_S3_OWNER"], environ["AWS_REGION"])
     with closing(archive.s3):
         await asyncio.to_thread(archive.check_bucket)
-        database = Database(environ["AUDIT_DATABASE_URL"])
+        url = database_url("AUDIT_DATABASE_URL")
+        if not url:
+            raise ValueError("Configure the audit database URL")
+        database = Database(url)
         try:
             await run(database, archive)
         finally:

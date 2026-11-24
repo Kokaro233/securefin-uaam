@@ -1,0 +1,134 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Parameters:
+  NetworkStack:
+    Type: String
+  Environment:
+    Type: String
+    AllowedValues: [staging, production]
+  DatabaseClass:
+    Type: String
+    Default: db.t4g.micro
+  CacheClass:
+    Type: String
+    Default: cache.t4g.micro
+
+Conditions:
+  Production: !Equals [!Ref Environment, production]
+
+Resources:
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private data subnets
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${NetworkStack}-DataSubnetA'
+        - Fn::ImportValue: !Sub '${NetworkStack}-DataSubnetB'
+  DatabaseParameters:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Family: postgres17
+      Description: SecureFin PostgreSQL with required TLS
+      Parameters:
+        'rds.force_ssl': '1'
+        log_statement: none
+        password_encryption: scram-sha-256
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: '17.11'
+      DBName: securefin
+      DBInstanceClass: !Ref DatabaseClass
+      MasterUsername: securefin_provisioner
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      DBParameterGroupName: !Ref DatabaseParameters
+      VPCSecurityGroups:
+        - Fn::ImportValue: !Sub '${NetworkStack}-DatabaseGroup'
+      PubliclyAccessible: false
+      StorageType: gp3
+      AllocatedStorage: '20'
+      StorageEncrypted: true
+      BackupRetentionPeriod: 7
+      DeletionProtection: !If [Production, true, false]
+      MultiAZ: !If [Production, true, false]
+
+  CacheSubnets:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Private Redis subnets
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${NetworkStack}-DataSubnetA'
+        - Fn::ImportValue: !Sub '${NetworkStack}-DataSubnetB'
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Properties:
+      ReplicationGroupDescription: SecureFin sessions and rate limits
+      Engine: redis
+      EngineVersion: '7.1'
+      CacheNodeType: !Ref CacheClass
+      CacheSubnetGroupName: !Ref CacheSubnets
+      SecurityGroupIds:
+        - Fn::ImportValue: !Sub '${NetworkStack}-CacheGroup'
+      NumCacheClusters: !If [Production, 2, 1]
+      AutomaticFailoverEnabled: !If [Production, true, false]
+      MultiAZEnabled: !If [Production, true, false]
+      TransitEncryptionEnabled: true
+      TransitEncryptionMode: required
+      AtRestEncryptionEnabled: true
+      AuthToken: !Sub '{{resolve:secretsmanager:${CachePassword}:SecretString}}'
+
+  CachePassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 48, ExcludePunctuation: true}
+  ApiPassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 48, ExcludePunctuation: true}
+  WorkerPassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 48, ExcludePunctuation: true}
+  MigrationPassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 48, ExcludePunctuation: true}
+
+  ApiRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: {ScanOnPush: true}
+
+Outputs:
+  DatabaseHost:
+    Value: !GetAtt Database.Endpoint.Address
+    Export: {Name: !Sub '${AWS::StackName}-DatabaseHost'}
+  DatabaseAdminSecret:
+    Value: !GetAtt Database.MasterUserSecret.SecretArn
+    Export: {Name: !Sub '${AWS::StackName}-DatabaseAdminSecret'}
+  CacheHost:
+    Value: !GetAtt Cache.PrimaryEndPoint.Address
+    Export: {Name: !Sub '${AWS::StackName}-CacheHost'}
+  CacheSecret:
+    Value: !Ref CachePassword
+    Export: {Name: !Sub '${AWS::StackName}-CacheSecret'}
+  ApiDbSecret:
+    Value: !Ref ApiPassword
+    Export: {Name: !Sub '${AWS::StackName}-ApiDbSecret'}
+  WorkerDbSecret:
+    Value: !Ref WorkerPassword
+    Export: {Name: !Sub '${AWS::StackName}-WorkerDbSecret'}
+  MigrationDbSecret:
+    Value: !Ref MigrationPassword
+    Export: {Name: !Sub '${AWS::StackName}-MigrationDbSecret'}
+  Repository:
+    Value: !GetAtt ApiRepository.RepositoryUri
+    Export: {Name: !Sub '${AWS::StackName}-Repository'}
+  RepositoryArn:
+    Value: !GetAtt ApiRepository.Arn
+    Export: {Name: !Sub '${AWS::StackName}-RepositoryArn'}

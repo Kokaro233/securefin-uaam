@@ -1,11 +1,11 @@
 import asyncio
-from os import environ
 
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import context
-from app.integrations.database.session import postgres_url
+from app.deployment import cloud
+from app.integrations.database.session import database_url, postgres_tls, postgres_url
 from app.modules.identity.models import Base
 
 
@@ -16,8 +16,9 @@ def migrate(connection):
 
 
 async def run():
-    url = postgres_url(environ["MIGRATION_DATABASE_URL"])
-    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+    url = postgres_url(database_url("MIGRATION_DATABASE_URL"))
+    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True,
+                                 connect_args={"ssl": postgres_tls()} if cloud() else {})
     try:
         async with engine.connect() as connection:
             await connection.run_sync(migrate)

@@ -1,4 +1,5 @@
 import logging
+from os import environ
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -8,10 +9,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.api.v1.schemas import ApiError, ErrorResponse
+from app.deployment import cloud, gateway_trace
 from app.modules.audit.service import record
 from app.modules.security.body import JsonBody
 
 log = logging.getLogger("securefin.api")
+gateway_log = logging.getLogger("uvicorn.error")
 
 MESSAGES = {
     400: ("BAD_REQUEST", "The request could not be processed."),
@@ -65,8 +68,21 @@ def install_errors(app: FastAPI):
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         request.state.request_id = uuid4()
+        trace = None
+        if cloud():
+            # Private gateway integrations may include the stage in the origin path.
+            stage = "/" + environ["APP_ENV"]
+            if request.scope["path"].startswith(stage + "/v1/"):
+                request.scope["path"] = request.scope["path"][len(stage):]
+                if request.scope.get("raw_path", b"").startswith(stage.encode("ascii") + b"/"):
+                    request.scope["raw_path"] = request.scope["raw_path"][len(stage):]
+            if request.scope["path"].startswith("/v1/"):
+                trace = gateway_trace(request)
         try:
-            response = await call_next(request)
+            if cloud() and request.scope["path"].startswith("/v1/") and trace is None:
+                response = error_response(request, 403)
+            else:
+                response = await call_next(request)
         except Exception as exc:  # noqa: BLE001 - redact unexpected failures at the HTTP boundary
             log.error("Request %s failed (%s)", request.state.request_id, type(exc).__name__)
             response = error_response(request, 500)
@@ -74,6 +90,8 @@ def install_errors(app: FastAPI):
         response.headers["X-Content-Type-Options"] = "nosniff"
         if request.scope["path"].startswith("/v1/"):
             response.headers["Cache-Control"] = "no-store"
+        if trace is not None:
+            gateway_log.info("Gateway %s request %s HTTP %s", trace, request.state.request_id, response.status_code)
         return response
 
     @app.exception_handler(RequestValidationError)
