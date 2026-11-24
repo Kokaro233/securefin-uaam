@@ -1,0 +1,101 @@
+x-app: &app
+  image: securefin-api:local
+  build: apps/api
+  restart: unless-stopped
+  read_only: true
+  networks: [data, outbound]
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+x-env: &env
+  APP_ENV: local
+  DATABASE_HOST: database
+  DATABASE_NAME: securefin
+  DATABASE_TLS: disable
+  REDIS_HOST: cache
+  MFA_SECRET_BACKEND: local
+  SESSION_SIGNING_BACKEND: persistent
+  SESSION_ACTIVE_KID: local-v1
+  SESSION_ISSUER: securefin-local
+  SESSION_AUDIENCE: securefin-api
+
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: securefin
+      POSTGRES_USER: securefin_provisioner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run prepare_local.py}
+    networks: [data]
+    volumes: [backend-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, securefin_provisioner, -d, securefin]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  cache:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run prepare_local.py}
+    command:
+      - /bin/sh
+      - -c
+      - 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no'
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migration:
+    <<: *app
+    restart: "no"
+    command: [python, -m, app.workers.db_setup]
+    environment:
+      <<: *env
+      DB_ADMIN_USER: securefin_provisioner
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Run prepare_local.py}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Run prepare_local.py}
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?Run prepare_local.py}
+      DB_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?Run prepare_local.py}
+    depends_on:
+      database: {condition: service_healthy}
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      AUTH_TOKEN_KEY: ${AUTH_TOKEN_KEY:?Run prepare_local.py}
+      MFA_LOCAL_KEY: ${MFA_LOCAL_KEY:?Run prepare_local.py}
+      MFA_RECOVERY_KEY: ${MFA_RECOVERY_KEY:?Run prepare_local.py}
+      SESSION_PRIVATE_KEY_B64: ${SESSION_PRIVATE_KEY_B64:?Run prepare_local.py}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run prepare_local.py}
+      EMAILJS_SERVICE_ID: ${EMAILJS_SERVICE_ID}
+      EMAILJS_OTP_TEMPLATE_ID: ${EMAILJS_OTP_TEMPLATE_ID}
+      EMAILJS_RESET_TEMPLATE_ID: ${EMAILJS_RESET_TEMPLATE_ID}
+      EMAILJS_PUBLIC_KEY: ${EMAILJS_PUBLIC_KEY}
+      EMAILJS_PRIVATE_KEY: ${EMAILJS_PRIVATE_KEY}
+      DATABASE_USER: securefin_runtime
+      DATABASE_PASSWORD: ${API_DB_PASSWORD:?Run prepare_local.py}
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      migration: {condition: service_completed_successfully}
+      cache: {condition: service_healthy}
+  audit:
+    <<: *app
+    command: [python, -m, app.workers.audit_delivery]
+    environment:
+      APP_ENV: local
+      DATABASE_HOST: database
+      DATABASE_NAME: securefin
+      DATABASE_TLS: disable
+      DATABASE_USER: securefin_audit_worker
+      DATABASE_PASSWORD: ${AUDIT_DB_PASSWORD:?Run prepare_local.py}
+    networks: [data]
+    depends_on:
+      migration: {condition: service_completed_successfully}
+networks:
+  data: {internal: true}
+  outbound: {}
+volumes:
+  backend-data:

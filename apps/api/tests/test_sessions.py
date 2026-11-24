@@ -27,7 +27,6 @@ def test_sessions_require_mfa_and_current_redis_and_database_state(monkeypatch, 
     assert redis_url.startswith("redis://127.0.0.1:")
     for key, value in {
         "DATABASE_URL": db_url, "REDIS_URL": redis_url, "AUTH_TOKEN_KEY": token_hex(32),
-        "SES_FROM_EMAIL": "sender@example.org", "AWS_REGION": "us-east-1",
         "APP_ENV": "test", "MFA_SECRET_BACKEND": "local",
         "MFA_LOCAL_KEY": token_hex(32), "MFA_RECOVERY_KEY": token_hex(32),
         "SESSION_SIGNING_BACKEND": "local", "SESSION_ACTIVE_KID": "test-key",

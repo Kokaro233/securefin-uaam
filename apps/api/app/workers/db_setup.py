@@ -13,8 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from alembic import command
-from app.deployment import cloud
-from app.integrations.database.session import Database, database_url, postgres_tls
+from app.deployment import secret
+from app.integrations.database.session import Database, database_ssl, database_url
 
 log = logging.getLogger("securefin.migration")
 ROLES = {
@@ -34,9 +34,9 @@ def scram(password):
 
 
 async def setup():
-    if not cloud() or environ["DATABASE_NAME"] != "securefin":
+    if environ["DATABASE_NAME"] != "securefin":
         raise ValueError("Configure a private SecureFin database")
-    passwords = {role: environ[var] for role, var in ROLES.items()}
+    passwords = {role: secret(var) for role, var in ROLES.items()}
     if not all(re.fullmatch(r"[A-Za-z0-9]{32,128}", value) for value in passwords.values()):
         raise ValueError("Database roles require separate generated alphanumeric credentials")
     if len(set(passwords.values())) != len(ROLES):
@@ -44,7 +44,7 @@ async def setup():
 
     db = await asyncpg.connect(
         host=environ["DATABASE_HOST"], database="securefin", user=environ["DB_ADMIN_USER"],
-        password=environ["DB_ADMIN_PASSWORD"], ssl=postgres_tls(), timeout=8, command_timeout=15,
+        password=secret("DB_ADMIN_PASSWORD"), ssl=database_ssl(), timeout=8, command_timeout=15,
     )
     try:
         if not await db.fetchval("SELECT pg_try_advisory_lock(523927105)"):
@@ -59,10 +59,12 @@ async def setup():
                 REVOKE CONNECT, TEMPORARY ON DATABASE securefin FROM PUBLIC;
                 REVOKE ALL ON SCHEMA public FROM PUBLIC;
                 GRANT CONNECT ON DATABASE securefin TO securefin_migration, securefin_runtime, securefin_audit_worker;
+                GRANT CREATE ON DATABASE securefin TO securefin_migration;
                 GRANT USAGE, CREATE ON SCHEMA public TO securefin_migration;
                 GRANT USAGE ON SCHEMA public TO securefin_runtime, securefin_audit_worker;
             """)
         environ["DATABASE_USER"] = "securefin_migration"
+        environ.pop("DATABASE_PASSWORD_FILE", None)
         environ["DATABASE_PASSWORD"] = passwords["securefin_migration"]
         await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
         await grant_audit_access()
@@ -75,6 +77,8 @@ async def grant_audit_access():
     try:
         async with db.transaction() as session:
             await session.execute(text("GRANT SELECT ON security_events, audit_outbox TO securefin_audit_worker"))
+            await session.execute(text("GRANT USAGE ON SCHEMA audit_archive TO securefin_audit_worker"))
+            await session.execute(text("GRANT SELECT, INSERT ON audit_archive.events TO securefin_audit_worker"))
             await session.execute(text("""
                 GRANT UPDATE (delivery_state, attempts, next_attempt_at, lease_id, etag, version_id,
                               archived_at, retain_until) ON audit_outbox TO securefin_audit_worker

@@ -23,6 +23,8 @@ def event_summary():
     status = case(
         (AuditOutbox.event_id.is_(None), "NOT_QUEUED"),
         (AuditOutbox.delivery_state == "FAILED", "RETRYING"),
+        (archived & AuditOutbox.version_id.like("pg:%") & AuditOutbox.etag.is_not(None)
+         & AuditOutbox.archived_at.is_not(None), "STORED"),
         (archived & (AuditOutbox.retain_until.is_(None) | AuditOutbox.version_id.is_(None)
                      | AuditOutbox.etag.is_(None) | AuditOutbox.archived_at.is_(None)), "UNVERIFIED"),
         (archived & (AuditOutbox.retain_until <= func.now()), "RETENTION_ENDED"),

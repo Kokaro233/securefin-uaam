@@ -6,6 +6,7 @@ import httpx
 from anyio import sleep
 from redis.exceptions import RedisError
 
+from app.deployment import secret
 from app.modules.email_verification.challenges import EMAIL_OTP, RESET
 
 URL = "https://api.emailjs.com/api/v1.0/email/send"
@@ -17,7 +18,7 @@ class EmailJsMailer:
         self.redis, self.client = redis, client
         self.service = environ.get("EMAILJS_SERVICE_ID")
         self.public_key = environ.get("EMAILJS_PUBLIC_KEY")
-        self.private_key = environ.get("EMAILJS_PRIVATE_KEY")
+        self.private_key = secret("EMAILJS_PRIVATE_KEY")
         self.templates = {
             EMAIL_OTP: environ.get("EMAILJS_OTP_TEMPLATE_ID"),
             RESET: environ.get("EMAILJS_RESET_TEMPLATE_ID"),

@@ -19,3 +19,5 @@ out/
 *.key
 *.egg-info/
 build/
+
+.secrets/

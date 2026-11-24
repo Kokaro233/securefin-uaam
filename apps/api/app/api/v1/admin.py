@@ -37,7 +37,7 @@ class AuditEvent(BaseModel):
     event_type: str
     result: str
     occurred_at: datetime
-    archive_status: Literal["NOT_QUEUED", "PENDING", "RETRYING", "ARCHIVED", "RETENTION_ENDED", "UNVERIFIED"]
+    archive_status: Literal["NOT_QUEUED", "PENDING", "RETRYING", "STORED", "ARCHIVED", "RETENTION_ENDED", "UNVERIFIED"]
 
 
 class AuditPage(PageParams):

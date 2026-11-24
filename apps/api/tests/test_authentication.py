@@ -37,7 +37,6 @@ def test_authentication_lifecycle(monkeypatch, caplog):
     monkeypatch.setattr("app.main.EmailJsMailer", lambda *_: inbox)
     for key, value in {
         "DATABASE_URL": db_url, "REDIS_URL": redis_url, "AUTH_TOKEN_KEY": token_hex(32),
-        "SES_FROM_EMAIL": "sender@example.org", "AWS_REGION": "us-east-1",
     }.items():
         monkeypatch.setenv(key, value)
 
