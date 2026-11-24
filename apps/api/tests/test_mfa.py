@@ -2,7 +2,7 @@ import asyncio
 from base64 import b64decode
 from datetime import UTC, datetime, timedelta
 from os import environ
-from secrets import token_hex
+from secrets import token_bytes, token_hex
 from uuid import UUID, uuid4
 
 import pyotp
@@ -19,7 +19,7 @@ from app.modules.identity.models import (
     SecurityEvent,
     User,
 )
-from app.modules.mfa.service import Mfa, matching_step
+from app.modules.mfa.service import matching_step
 
 
 def test_totp_window_and_previous_step():
@@ -42,6 +42,8 @@ def test_enrollment_login_and_recovery(monkeypatch, caplog):
         "DATABASE_URL": db_url, "REDIS_URL": redis_url, "AUTH_TOKEN_KEY": token_hex(32),
         "APP_ENV": "test", "MFA_SECRET_BACKEND": "local",
         "MFA_LOCAL_KEY": token_hex(32), "MFA_RECOVERY_KEY": token_hex(32),
+        "SESSION_SIGNING_BACKEND": "local", "SESSION_ACTIVE_KID": "test",
+        "SESSION_ISSUER": "securefin-test", "SESSION_AUDIENCE": "portal",
     }.items():
         monkeypatch.setenv(key, value)
 
@@ -114,14 +116,30 @@ def test_enrollment_login_and_recovery(monkeypatch, caplog):
             assert proof["status"] == "MFA_VERIFIED"
             assert (await client.get("/v1/me", headers={"Authorization": f"Bearer {proof['ticket']}"})).status_code == 401
 
+            login_proof = {key: proof[key] for key in ("challenge_id", "ticket")}
+            issued = await post("auth/session/exchange", login_proof)
+            assert issued.status_code == 200, issued.text
+            token = issued.json()["data"]["token"]
+            headers = {"Authorization": f"Bearer {token}"}
+            identity = await client.get("/v1/me", headers=headers)
+            assert identity.status_code == 200
+            assert identity.json()["data"]["id"] == str(user_id)
+            assert (await post("auth/session/exchange", login_proof)).status_code == 401
+            assert (await client.post("/v1/auth/logout", headers=headers)).status_code == 204
+            assert (await client.get("/v1/me", headers=headers)).status_code == 401
+
             recover = await password_login(account)
             payload = recover | {"code": codes[0]}
+            old_key = mfa.recovery_key
+            mfa.recovery_key = token_bytes(32)
+            mfa.recovery_version = "rotated"
+            mfa.recovery_keys = {"local-v1": old_key, "rotated": mfa.recovery_key}
 
-            def fail_audit(*_):
+            async def fail_audit(*_, **__):
                 raise RuntimeError("audit fixture failure")
 
             with monkeypatch.context() as scoped:
-                scoped.setattr(Mfa, "event", fail_audit)
+                scoped.setattr("app.modules.mfa.service.record", fail_audit)
                 assert (await post("mfa/recovery/verify", payload)).status_code == 500
             replies = await asyncio.gather(*(post("mfa/recovery/verify", payload) for _ in range(2)))
             assert sorted(reply.status_code for reply in replies) == [200, 401]

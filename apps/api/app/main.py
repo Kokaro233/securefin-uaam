@@ -3,11 +3,9 @@ from asyncio import to_thread
 from base64 import b64decode
 from contextlib import asynccontextmanager
 from os import environ
-from ssl import TLSVersion
 
 import httpx
 from fastapi import APIRouter, FastAPI
-from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,20 +15,30 @@ from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.customer import router as customer_router
 from app.api.v1.errors import install_errors
+from app.api.v1.google import router as google_router
 from app.api.v1.mfa import router as mfa_router
 from app.api.v1.security import router as security_router
 from app.api.v1.sessions import router as session_router
 from app.api.v1.staff import router as staff_router
-from app.deployment import deployed, secret
+from app.api.v1.step_up import router as step_up_router
+from app.deployment import deployed, ingress_required, secret, validate_proxy_networks
 from app.integrations.crypto.signing import LocalSigning, PersistentSigning
 from app.integrations.crypto.totp import LocalTotpCipher
 from app.integrations.database.session import Database, database_url
 from app.integrations.emailjs.mailer import EmailJsMailer
+from app.integrations.google.oidc import Google
+from app.integrations.redis.connection import connection
 from app.integrations.redis.sessions import SessionStore
 from app.modules.authentication.limits import RateLimit
 from app.modules.authentication.service import Authentication
 from app.modules.email_verification.challenges import EMAIL_OTP, RESET
-from app.modules.identity.models import AuditOutbox
+from app.modules.identity.models import (
+    AuditOutbox,
+    EmailChallenge,
+    MailJob,
+    MfaRecoveryCode,
+    SecurityEvent,
+)
 from app.modules.mfa.service import Mfa
 from app.modules.sessions.service import Sessions
 from app.modules.sessions.tokens import KEY_ID, Tokens
@@ -70,8 +78,12 @@ async def session_tokens():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_proxy_networks()
+    if ingress_required() and len(secret("INGRESS_SERVICE_KEY") or "") < 32:
+        raise RuntimeError("Configure INGRESS_SERVICE_KEY")
     url = database_url()
     app.state.database = Database(url) if url else None
+    app.state.google = None
     app.state.auth = None
     app.state.mfa = None
     app.state.sessions = None
@@ -84,20 +96,7 @@ async def lifespan(app: FastAPI):
             key = bytes.fromhex(token_key)
             if len(key) < 32 or not app.state.database:
                 raise RuntimeError("Authentication requires a database and at least 32 bytes of key material")
-            if environ.get("REDIS_HOST"):
-                password = secret("REDIS_PASSWORD")
-                if not password:
-                    raise RuntimeError("A private Redis host requires a password")
-                redis = Redis(
-                    host=environ["REDIS_HOST"], password=password, ssl=deployed(),
-                    **({"ssl_check_hostname": True, "ssl_min_version": TLSVersion.TLSv1_2,
-                        "ssl_ca_certs": environ.get("REDIS_CA_FILE")} if deployed() else {}),
-                    socket_connect_timeout=2, socket_timeout=2,
-                )
-            else:
-                if deployed():
-                    raise RuntimeError("Configure the private Redis host and verified TLS")
-                redis = Redis.from_url(environ["REDIS_URL"], socket_connect_timeout=2, socket_timeout=2)
+            redis = connection()
             app.state.redis = redis
             client = httpx.AsyncClient(timeout=6, follow_redirects=False, trust_env=False)
             app.state.auth = Authentication(
@@ -108,7 +107,10 @@ async def lifespan(app: FastAPI):
                 recovery_key = bytes.fromhex(secret("MFA_RECOVERY_KEY") or "")
                 if len(recovery_key) != 32 or len({key, totp_key, recovery_key}) != 3:
                     raise RuntimeError("Authentication, TOTP and recovery require separate keys")
-                app.state.mfa = Mfa(app.state.auth, LocalTotpCipher(totp_key), recovery_key)
+                app.state.mfa = Mfa(app.state.auth, LocalTotpCipher(totp_key, environ.get("MFA_KEY_VERSION", "local-v1"),
+                    {name: bytes.fromhex(value) for name, value in json.loads(secret("MFA_RETIRED_KEYS") or "{}").items()}), recovery_key,
+                    environ.get("MFA_RECOVERY_KEY_VERSION", "local-v1"),
+                    {name: bytes.fromhex(value) for name, value in json.loads(secret("MFA_RETIRED_RECOVERY_KEYS") or "{}").items()})
                 tokens = await session_tokens()
                 if tokens is not None:
                     app.state.sessions = Sessions(app.state.mfa, tokens, SessionStore(redis))
@@ -118,6 +120,11 @@ async def lifespan(app: FastAPI):
             not app.state.sessions or not all(app.state.auth.mailer.ready(purpose) for purpose in (EMAIL_OTP, RESET))
         ):
             raise RuntimeError("Deployment requires authentication, MFA, sessions and email configuration")
+        if environ.get("GOOGLE_CLIENT_ID"):
+            if not secret("GOOGLE_CLIENT_SECRET") or not environ.get("GOOGLE_REDIRECT_URI"):
+                raise RuntimeError("Configure all Google OIDC settings")
+            app.state.google = Google(environ["GOOGLE_CLIENT_ID"], secret("GOOGLE_CLIENT_SECRET"),
+                                      environ["GOOGLE_REDIRECT_URI"], local=not deployed())
         yield
     finally:
         if client is not None:
@@ -146,6 +153,11 @@ async def ready():
     try:
         async with app.state.database.transaction() as db:
             await db.execute(select(AuditOutbox.payload).limit(0))
+            await db.execute(select(EmailChallenge.binding).limit(0))
+            await db.execute(select(SecurityEvent.subject_id).limit(0))
+            await db.execute(select(MailJob.ciphertext).limit(0))
+            await db.execute(select(AuditOutbox.retention_mode).limit(0))
+            await db.execute(select(MfaRecoveryCode.key_version).limit(0))
         await app.state.redis.ping()
     except (SQLAlchemyError, RedisError, OSError):
         raise HTTPException(503) from None
@@ -164,4 +176,6 @@ v1.include_router(customer_router)
 v1.include_router(staff_router)
 v1.include_router(security_router)
 v1.include_router(admin_router)
+v1.include_router(step_up_router)
+v1.include_router(google_router)
 app.include_router(v1)

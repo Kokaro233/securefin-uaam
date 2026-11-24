@@ -81,7 +81,7 @@ async def grant_audit_access():
             await session.execute(text("GRANT SELECT, INSERT ON audit_archive.events TO securefin_audit_worker"))
             await session.execute(text("""
                 GRANT UPDATE (delivery_state, attempts, next_attempt_at, lease_id, etag, version_id,
-                              archived_at, retain_until) ON audit_outbox TO securefin_audit_worker
+                              archived_at, retain_until, retention_mode, archive_checksum) ON audit_outbox TO securefin_audit_worker
             """))
     finally:
         await db.close()

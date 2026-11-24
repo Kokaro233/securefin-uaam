@@ -3,7 +3,7 @@ from os import environ
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.integrations.database.session import Database, postgres_url
@@ -31,7 +31,7 @@ def test_postgres_runtime_permissions_and_transactions():
                 event = SecurityEvent(request_id=uuid4(), actor_id=user.id, event_type="fixture", result="ok")
                 session.add(event)
                 await session.flush()
-                session.add(AuditOutbox(event_id=event.event_id, payload_hash="0" * 64))
+                await session.execute(insert(AuditOutbox).values(event_id=event.event_id, payload_hash="0" * 64))
             with pytest.raises(IntegrityError) as duplicate:
                 async with db.transaction() as session:
                     session.add(User(email_normalized=email, full_name="Duplicate", password_hash="fixture-hash"))

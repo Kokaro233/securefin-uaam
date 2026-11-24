@@ -1,6 +1,9 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    image: securefin-postgres:local
+    build:
+      context: infra/local
+      dockerfile: postgres.Dockerfile
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-securefin}
       POSTGRES_USER: ${POSTGRES_USER:-securefin_local}
@@ -15,7 +18,10 @@ services:
       timeout: 3s
       retries: 15
   redis:
-    image: redis:7-alpine
+    image: securefin-redis:local
+    build:
+      context: infra/local
+      dockerfile: redis.Dockerfile
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:

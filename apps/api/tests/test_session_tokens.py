@@ -38,5 +38,7 @@ def test_only_trusted_rs256_tokens_with_expected_claims_are_accepted():
         assert tokens.verify(rotated) is None
         signer.public_keys.update(old.public_keys)
         assert tokens.verify(rotated)[0] == user.id
+        del signer.public_keys["old"]
+        assert tokens.verify(rotated) is None
 
     asyncio.run(check())

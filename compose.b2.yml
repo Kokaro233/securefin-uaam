@@ -1,0 +1,11 @@
+services:
+  audit:
+    networks: [data, outbound]
+    environment:
+      AUDIT_BACKEND: b2
+      B2_ENDPOINT: ${B2_ENDPOINT:?Configure .env.b2}
+      B2_REGION: ${B2_REGION:?Configure .env.b2}
+      B2_BUCKET: ${B2_BUCKET:?Configure .env.b2}
+      B2_RETENTION_DAYS: ${B2_RETENTION_DAYS:?Configure .env.b2}
+      B2_KEY_ID: ${B2_KEY_ID:?Configure .env.b2}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:?Configure .env.b2}

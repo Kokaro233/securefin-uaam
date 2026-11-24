@@ -1,19 +1,16 @@
 from decimal import Decimal
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException
 
+from app.api.dependencies import Actor
 from app.api.v1.auth import Result
-from app.api.v1.sessions import current_user
 from app.modules.authorization.policy import Permission, permissions, require
-from app.modules.identity.models import User
 from app.modules.identity.repository import own_account
 
 router = APIRouter(prefix="/me")
-Actor = Annotated[User, Depends(current_user)]
 
 
 class DemoAccountView(BaseModel):

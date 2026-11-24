@@ -12,8 +12,10 @@ from app.api.v1.schemas import (
     IdentityRequest,
     RegisterRequest,
 )
+from app.deployment import source_ip
 from app.modules.authentication.service import Authentication
 from app.modules.email_verification.challenges import EMAIL_OTP, RESET
+from app.modules.email_verification.delivery import deliver_one
 
 log = logging.getLogger("securefin.auth")
 router = APIRouter(prefix="/auth", responses={
@@ -58,7 +60,7 @@ Auth = Annotated[Authentication, Depends(get_auth)]
 
 async def limit(auth, request, action, email):
     try:
-        await auth.limiter.check(action, request.client.host if request.client else "unknown", email)
+        await auth.limiter.check(action, source_ip(request), email)
     except HTTPException as exc:
         if exc.status_code == 503:
             log.warning("Auth rate limiter unavailable for request %s", request.state.request_id)
@@ -67,8 +69,7 @@ async def limit(auth, request, action, email):
 
 def queue_mail(auth, tasks, request, email, result, purpose):
     if result:
-        expires_at, secret = result
-        tasks.add_task(auth.mailer.deliver, email, purpose, secret, expires_at, request.state.request_id)
+        tasks.add_task(deliver_one, auth)
 
 
 @router.post("/register", status_code=202)

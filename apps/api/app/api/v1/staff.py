@@ -5,8 +5,8 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
 
+from app.api.dependencies import Actor
 from app.api.v1.auth import Result
-from app.api.v1.customer import Actor
 from app.api.v1.schemas import Page, PageParams
 from app.modules.audit.service import record
 from app.modules.authorization.policy import Permission, require

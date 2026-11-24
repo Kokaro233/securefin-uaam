@@ -80,7 +80,7 @@ def test_sessions_require_mfa_and_current_redis_and_database_state(monkeypatch, 
             token = await mint()
             response = await me(token)
             assert response.status_code == 200
-            assert set(response.json()["data"]) == {"id", "email", "full_name", "email_verified"}
+            assert set(response.json()["data"]) == {"id", "email", "full_name", "email_verified", "role"}
             claims = sessions.tokens.verify(token)[1]
             ttl = await sessions.store.redis.ttl(sessions.store.key(claims["jti"]))
             assert 890 <= ttl <= 900

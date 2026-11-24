@@ -6,7 +6,7 @@ from secrets import token_hex
 
 import pyotp
 import qrcode
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app.modules.audit.service import record
 from app.modules.authentication.service import ENROLL
@@ -35,8 +35,15 @@ def matching_step(secret, code, last_step, now):
 
 
 class Mfa:
-    def __init__(self, auth, cipher, recovery_key):
+    def __init__(self, auth, cipher, recovery_key, recovery_version="local-v1", retired_recovery_keys=None):
         self.auth, self.cipher, self.recovery_key = auth, cipher, recovery_key
+        self.recovery_version = recovery_version
+        self.recovery_keys = {recovery_version: recovery_key} | (retired_recovery_keys or {})
+        if (not isinstance(recovery_version, str) or not 1 <= len(recovery_version) <= 64
+                or recovery_version in (retired_recovery_keys or {}) or len(self.recovery_keys) > 5
+                or any(not isinstance(name, str) or not 1 <= len(name) <= 64 or len(key) != 32
+                       for name, key in self.recovery_keys.items())):
+            raise ValueError("Invalid recovery key versions")
 
     async def bind(self, session, challenge_id, ticket, purpose):
         owner = select(EmailChallenge.user_id).where(EmailChallenge.challenge_id == challenge_id).scalar_subquery()
@@ -56,9 +63,11 @@ class Mfa:
         return user, challenge
 
     async def decrypt(self, user, credential):
+        raw = await self.cipher.decrypt(user.id, credential.encrypted_totp_secret, credential.key_version)
         if credential.key_version != self.cipher.version:
-            raise RuntimeError("MFA encryption key unavailable")
-        return (await self.cipher.decrypt(user.id, credential.encrypted_totp_secret)).decode("ascii")
+            credential.encrypted_totp_secret = await self.cipher.encrypt(user.id, raw)
+            credential.key_version = self.cipher.version
+        return raw.decode("ascii")
 
     async def start(self, challenge_id, ticket):
         async with self.auth.database.transaction() as session:
@@ -87,9 +96,9 @@ class Mfa:
             qr_png = b64encode(image.getvalue()).decode("ascii")
         return {"secret": secret, "otpauth_uri": uri, "qr_png_base64": qr_png}
 
-    def recovery_digest(self, user_id, code):
+    def recovery_digest(self, user_id, code, version=None):
         message = f"securefin:recovery:{user_id}:{code}".encode("ascii")
-        return hmac.digest(self.recovery_key, message, "sha256").hex()
+        return hmac.digest(self.recovery_keys[version or self.recovery_version], message, "sha256").hex()
 
     async def confirm(self, challenge_id, ticket, code, request_id):
         async with self.auth.database.transaction() as session:
@@ -108,7 +117,7 @@ class Mfa:
                 return None
             raw_codes = [token_hex(16) for _ in range(8)]
             session.add_all(MfaRecoveryCode(
-                user_id=user.id, code_hash=self.recovery_digest(user.id, code),
+                user_id=user.id, code_hash=self.recovery_digest(user.id, code), key_version=self.recovery_version,
             ) for code in raw_codes)
             credential.enabled_at, credential.last_accepted_step = now, step
             credential.enrollment_challenge_id = None
@@ -128,15 +137,18 @@ class Mfa:
                 return None
             now = datetime.now(UTC)
             if recovery:
-                digest = self.recovery_digest(user.id, code.lower().replace("-", ""))
-                record = await session.scalar(select(MfaRecoveryCode).where(
-                    MfaRecoveryCode.user_id == user.id, MfaRecoveryCode.code_hash == digest,
+                normalized = code.lower().replace("-", "")
+                digests = [and_(MfaRecoveryCode.key_version == version,
+                                MfaRecoveryCode.code_hash == self.recovery_digest(user.id, normalized, version))
+                           for version in self.recovery_keys]
+                recovery_record = await session.scalar(select(MfaRecoveryCode).where(
+                    MfaRecoveryCode.user_id == user.id, or_(*digests),
                     MfaRecoveryCode.used_at.is_(None),
                 ))
-                if record is None:
+                if recovery_record is None:
                     challenge.attempts += 1
                     return None
-                record.used_at = now
+                recovery_record.used_at = now
             else:
                 secret = await self.decrypt(user, credential)
                 step = matching_step(secret, code, credential.last_accepted_step, now)

@@ -1,13 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM python:3.13-slim-bookworm
+FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
 WORKDIR /srv/api
 
-COPY pyproject.toml alembic.ini ./
+COPY pyproject.toml alembic.ini requirements.lock ./
+RUN apk add --no-cache --upgrade libcrypto3=3.5.9-r1 libssl3=3.5.9-r1 zlib=1.4-r0 \
+    && python -m pip install --require-hashes -r requirements.lock
 COPY app ./app
 COPY alembic ./alembic
-RUN python -m pip install .
+RUN python -m pip install --no-deps --no-build-isolation . \
+    && python -m pip uninstall -y pip setuptools wheel
 
 USER 10001:10001
 EXPOSE 8080
