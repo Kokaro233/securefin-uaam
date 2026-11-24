@@ -12,6 +12,7 @@ from app.api.v1.customer import Actor
 from app.api.v1.mfa import Ticket
 from app.api.v1.sessions import bearer, service, unavailable
 from app.integrations.redis.sessions import SessionUnavailable
+from app.modules.audit.service import record
 from app.modules.email_verification.challenges import MFA_PURPOSES, MFA_VERIFIED
 from app.modules.identity.models import MfaCredential, OidcIdentity, SecurityEvent
 
@@ -49,24 +50,24 @@ async def own_sessions(request, actor):
         raise HTTPException(401)
     _, claims = verified
     try:
-        return sessions.store, claims["jti"], await sessions.store.members(index_owner(actor))
+        return claims["jti"], await sessions.store.members(index_owner(actor))
     except SessionUnavailable:
         raise unavailable(request) from None
 
 
 @router.get("/sessions")
 async def sessions_list(request: Request, actor: Actor):
-    _, current, members = await own_sessions(request, actor)
+    current, members = await own_sessions(request, actor)
     return {"data": [{"id": jti, "expires_at": expires, "current": jti == current} for jti, expires in members]}
 
 
 async def revoke(request, actor, session_id=None):
-    store, current, members = await own_sessions(request, actor)
+    current, members = await own_sessions(request, actor)
     ids = [jti for jti, _ in members if jti != current and (session_id is None or jti == session_id)]
     if session_id is not None and not ids:
         raise HTTPException(404)
     try:
-        await store.revoke_owned(index_owner(actor), ids)
+        await service(request).revoke(request.state.request_id, actor.id, ids, index_owner(actor))
     except SessionUnavailable:
         raise unavailable(request) from None
     return Response(status_code=204)
@@ -119,6 +120,5 @@ async def change_password(form: PasswordChange, request: Request, actor: Actor):
         user.auth_version += 1
         challenge.consumed_at = now
         await auth.challenges.invalidate(db, user.id, MFA_PURPOSES, now)
-        db.add(SecurityEvent(actor_id=user.id, request_id=request.state.request_id,
-                             event_type="PASSWORD_CHANGED", result="SUCCESS"))
+        await record(db, request.state.request_id, "PASSWORD_CHANGED", user.id, subject_id=user.id)
     return Response(status_code=204)

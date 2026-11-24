@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     false,
@@ -124,9 +125,17 @@ class AuditOutbox(Base):
         UniqueConstraint("event_id", name="uq_audit_outbox_event"),
         CheckConstraint("attempts >= 0", name="ck_audit_outbox_attempts"),
         CheckConstraint("delivery_state IN ('PENDING','DELIVERED','FAILED')", name="ck_audit_outbox_state"),
+        Index("ix_audit_outbox_due", "next_attempt_at", "id", postgresql_where=text("delivery_state <> 'DELIVERED'")),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     event_id: Mapped[UUID] = mapped_column(ForeignKey("security_events.event_id", ondelete="RESTRICT"))
     payload_hash: Mapped[str] = mapped_column(String(64))
     delivery_state: Mapped[str] = mapped_column(String(16), server_default=text("'PENDING'"))
     attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    payload: Mapped[str | None] = mapped_column(Text)
+    next_attempt_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    lease_id: Mapped[UUID | None]
+    etag: Mapped[str | None] = mapped_column(String(128))
+    version_id: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime | None]
+    retain_until: Mapped[datetime | None]

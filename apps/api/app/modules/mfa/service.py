@@ -8,6 +8,7 @@ import pyotp
 import qrcode
 from sqlalchemy import select
 
+from app.modules.audit.service import record
 from app.modules.authentication.service import ENROLL
 from app.modules.email_verification.challenges import (
     MFA_ENROLL,
@@ -18,7 +19,6 @@ from app.modules.identity.models import (
     EmailChallenge,
     MfaCredential,
     MfaRecoveryCode,
-    SecurityEvent,
     User,
 )
 
@@ -91,11 +91,6 @@ class Mfa:
         message = f"securefin:recovery:{user_id}:{code}".encode("ascii")
         return hmac.digest(self.recovery_key, message, "sha256").hex()
 
-    def event(self, session, user_id, request_id, name):
-        session.add(SecurityEvent(
-            request_id=request_id, actor_id=user_id, event_type=name, result="SUCCESS",
-        ))
-
     async def confirm(self, challenge_id, ticket, code, request_id):
         async with self.auth.database.transaction() as session:
             bound = await self.bind(session, challenge_id, ticket, MFA_ENROLL)
@@ -119,7 +114,7 @@ class Mfa:
             credential.enrollment_challenge_id = None
             challenge.consumed_at = now
             user.status = "ACTIVE"
-            self.event(session, user.id, request_id, "MFA_ENROLLED")
+            await record(session, request_id, "MFA_ENROLLED", user.id, subject_id=user.id)
         return ["-".join(code[i:i + 8] for i in range(0, 32, 8)) for code in raw_codes]
 
     async def verify(self, challenge_id, ticket, code, request_id, *, recovery=False):
@@ -150,6 +145,7 @@ class Mfa:
                     return None
                 credential.last_accepted_step = step
             challenge.consumed_at = now
-            self.event(session, user.id, request_id, "MFA_RECOVERY_USED" if recovery else "MFA_VERIFIED")
+            action = "MFA_RECOVERY_USED" if recovery else "MFA_VERIFIED"
+            await record(session, request_id, action, user.id, subject_id=user.id)
             proof_id, proof = await self.auth.challenges.issue(session, user, MFA_VERIFIED)
         return {"status": "MFA_VERIFIED", "challenge_id": proof_id, "ticket": proof}

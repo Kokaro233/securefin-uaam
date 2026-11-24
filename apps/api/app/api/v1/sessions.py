@@ -46,6 +46,7 @@ async def current_user(request: Request):
         raise unavailable(request) from None
     if user is None:
         raise HTTPException(401)
+    request.state.actor_id = user.id
     return user
 
 
@@ -56,7 +57,7 @@ async def exchange(form: Ticket, request: Request) -> Result[IssuedSession]:
         raise HTTPException(503)
     await limit(sessions.mfa.auth, request, "session-exchange", str(form.challenge_id))
     try:
-        issued = await sessions.exchange(form.challenge_id, form.ticket.get_secret_value())
+        issued = await sessions.exchange(form.challenge_id, form.ticket.get_secret_value(), request.state.request_id)
     except SessionUnavailable:
         raise unavailable(request) from None
     if issued is None:
@@ -76,7 +77,7 @@ async def logout(request: Request) -> Response:
         raise HTTPException(503)
     if token:
         try:
-            await sessions.logout(token)
+            await sessions.logout(token, request.state.request_id)
         except SessionUnavailable:
             raise unavailable(request) from None
     return Response(status_code=204)

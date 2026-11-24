@@ -1,14 +1,12 @@
-import json
 from datetime import UTC, datetime
-from hashlib import sha256
-from uuid import uuid4
 
 from sqlalchemy import select, text
 from starlette.exceptions import HTTPException
 
+from app.modules.audit.service import record
 from app.modules.authorization.policy import Permission, require
 from app.modules.email_verification.challenges import MFA_VERIFIED
-from app.modules.identity.models import AuditOutbox, MfaCredential, SecurityEvent, User
+from app.modules.identity.models import MfaCredential, User
 
 
 async def keep_an_admin(session, target, role, status):
@@ -22,22 +20,6 @@ async def keep_an_admin(session, target, role, status):
     ).limit(1))
     if other is None:
         raise HTTPException(409)
-
-
-def audit(session, request_id, actor, target, action, details, now):
-    event_id = uuid4()
-    metadata = {"target_id": str(target.id), **details}
-    payload = {
-        "event_id": str(event_id), "request_id": str(request_id), "actor_id": str(actor.id),
-        "event_type": action.value, "result": "SUCCESS", "occurred_at": now.isoformat(),
-        "metadata_redacted": metadata,
-    }
-    digest = sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    session.add(SecurityEvent(
-        event_id=event_id, request_id=request_id, actor_id=actor.id, event_type=action.value,
-        result="SUCCESS", occurred_at=now, metadata_redacted=metadata,
-    ))
-    return AuditOutbox(event_id=event_id, payload_hash=digest)
 
 
 async def change_user(sessions, actor, token, target_id, action, requested, proof, request_id):
@@ -62,12 +44,12 @@ async def change_user(sessions, actor, token, target_id, action, requested, proo
         if target is None:
             raise HTTPException(404)
 
-        details = {}
+        roles = statuses = None
         if action == Permission.CHANGE_ROLE:
             if requested != "Customer" and target.status != "ACTIVE":
                 raise HTTPException(409)
             await keep_an_admin(session, target, requested, target.status)
-            details = {"previous_role": target.role, "role": requested}
+            roles = target.role, requested
             target.role = requested
         elif action == Permission.CHANGE_STATUS:
             status = requested
@@ -78,7 +60,7 @@ async def change_user(sessions, actor, token, target_id, action, requested, proo
                 elif credential is None or credential.enabled_at is None:
                     status = "MFA_ENROLLMENT_REQUIRED"
             await keep_an_admin(session, target, target.role, status)
-            details = {"previous_status": target.status, "status": status}
+            statuses = target.status, status
             target.status = status
         elif action != Permission.REVOKE_SESSIONS:
             raise ValueError("Unknown admin mutation")
@@ -88,7 +70,6 @@ async def change_user(sessions, actor, token, target_id, action, requested, proo
             raise HTTPException(403)
         target.auth_version += 1
         challenge.consumed_at = now
-        outbox = audit(session, request_id, current, target, action, details, now)
-        await session.flush()
-        session.add(outbox)
+        await record(session, request_id, action.value, current.id, subject_id=target.id,
+                     roles=roles, statuses=statuses)
         return target

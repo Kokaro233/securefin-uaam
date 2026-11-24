@@ -8,6 +8,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from app.modules.audit.service import record
 from app.modules.email_verification.challenges import (
     EMAIL_OTP,
     LIFETIME,
@@ -66,7 +67,7 @@ class Authentication:
                 return await self.email_challenge(session, user, purpose, cooldown=True)
         return None
 
-    async def verify_email(self, email, code, password):
+    async def verify_email(self, email, code, password, request_id=None):
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
             if not user or user.status != PENDING:
@@ -77,9 +78,10 @@ class Authentication:
             user.password_hash = await run_sync(self.hasher.hash, password, limiter=self.slots)
             user.password_changed_at = datetime.now(UTC)
             user.email_verified, user.status = True, ENROLL
+            await record(session, request_id, "EMAIL_VERIFIED", user.id, subject_id=user.id)
         return True
 
-    async def login(self, email, password):
+    async def login(self, email, password, request_id=None):
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
             eligible = user is not None and user.email_verified and user.status in VERIFIED
@@ -89,9 +91,10 @@ class Authentication:
             purpose = MFA_ENROLL if user.status == ENROLL else MFA_LOGIN
             await self.challenges.invalidate(session, user.id, (MFA_VERIFIED,), datetime.now(UTC))
             challenge_id, ticket = await self.challenges.issue(session, user, purpose)
+            await record(session, request_id, "PASSWORD_VERIFIED", user.id, subject_id=user.id)
             return {"status": "MFA_PENDING", "purpose": purpose, "challenge_id": challenge_id, "ticket": ticket}
 
-    async def reset(self, email, token, password):
+    async def reset(self, email, token, password, request_id=None):
         encoded = await run_sync(self.hasher.hash, password, limiter=self.slots)
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
@@ -103,4 +106,5 @@ class Authentication:
             user.password_hash, user.password_changed_at = encoded, now
             user.auth_version += 1
             await self.challenges.invalidate(session, user.id, MFA_PURPOSES, now)
+            await record(session, request_id, "PASSWORD_RESET", user.id, subject_id=user.id)
         return True

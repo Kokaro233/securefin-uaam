@@ -1,6 +1,6 @@
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
-from app.modules.identity.models import DemoAccount, SecurityEvent, User
+from app.modules.identity.models import AuditOutbox, DemoAccount, SecurityEvent, User
 
 
 def own_account(user_id, account_id=None):
@@ -19,8 +19,19 @@ def admin_directory():
 
 
 def event_summary():
+    archived = AuditOutbox.delivery_state == "DELIVERED"
+    status = case(
+        (AuditOutbox.event_id.is_(None), "NOT_QUEUED"),
+        (AuditOutbox.delivery_state == "FAILED", "RETRYING"),
+        (archived & (AuditOutbox.retain_until.is_(None) | AuditOutbox.version_id.is_(None)
+                     | AuditOutbox.etag.is_(None) | AuditOutbox.archived_at.is_(None)), "UNVERIFIED"),
+        (archived & (AuditOutbox.retain_until <= func.now()), "RETENTION_ENDED"),
+        (archived, "ARCHIVED"),
+        else_="PENDING",
+    ).label("archive_status")
     return select(SecurityEvent.event_id, SecurityEvent.request_id, SecurityEvent.actor_id,
-                  SecurityEvent.event_type, SecurityEvent.result, SecurityEvent.occurred_at)
+                  SecurityEvent.event_type, SecurityEvent.result, SecurityEvent.occurred_at,
+                  status).outerjoin(AuditOutbox, AuditOutbox.event_id == SecurityEvent.event_id)
 
 
 async def page(session, query, params, *order):
