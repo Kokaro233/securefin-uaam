@@ -1,17 +1,22 @@
 import asyncio
 import logging
 from datetime import timedelta
+from os import environ
 from time import monotonic
 from typing import NamedTuple
 from uuid import UUID, uuid4
 
+from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.deployment import deployed, secret
 from app.integrations.database.session import Database, database_url
+from app.integrations.storage.backblaze import BackblazeArchive, Receipt
 from app.integrations.storage.postgres_audit import Archive, ArchiveUnverified
 from app.modules.audit.service import digest, legacy_payload
 from app.modules.identity.models import AuditOutbox, SecurityEvent
+from app.workers.health import heartbeat
 
 log = logging.getLogger("securefin.audit")
 LEASE = timedelta(seconds=90)
@@ -59,14 +64,22 @@ async def deliver(database, archive, job):
         if digest(job.payload) != job.payload_hash:
             raise ArchiveUnverified
         stored_at = await archive.write(job.event_id, job.payload, job.payload_hash)
-    except (ArchiveUnverified, SQLAlchemyError) as exc:
+    except (ArchiveUnverified, SQLAlchemyError, BotoCoreError, ClientError, ValueError, KeyError) as exc:
         delay = timedelta(seconds=min(3600, 5 * 2 ** min(job.attempts - 1, 10)))
+        if job.attempts >= 10:
+            log.error("Audit delivery requires intervention for event %s", job.event_id)
         log.warning("Audit delivery failed for event %s, attempt %s (%s)",
                     job.event_id, job.attempts, type(exc).__name__)
         await finish(database, job, delivery_state="FAILED", next_attempt_at=func.now() + delay)
     else:
-        await finish(database, job, delivery_state="DELIVERED", archived_at=stored_at,
-                     etag=job.payload_hash, version_id=f"pg:{job.event_id}", retain_until=None)
+        if isinstance(stored_at, Receipt):
+            await finish(database, job, delivery_state="DELIVERED", archived_at=func.now(),
+                         etag=stored_at.etag, version_id=stored_at.version_id,
+                         archive_checksum=stored_at.checksum, retention_mode=stored_at.mode,
+                         retain_until=stored_at.retain_until)
+        else:
+            await finish(database, job, delivery_state="DELIVERED", archived_at=stored_at,
+                         etag=job.payload_hash, version_id=f"pg:{job.event_id}", retain_until=None)
 
 
 async def check_backlog(database):
@@ -88,6 +101,7 @@ async def run(database, archive):
                 await check_backlog(database)
                 next_check = monotonic() + 60
             job = await claim(database)
+            heartbeat("audit")
             if job is None:
                 await asyncio.sleep(2)
             else:
@@ -102,9 +116,22 @@ async def main():
     if not url:
         raise ValueError("Configure the audit database URL")
     database = Database(url)
+    archive = None
     try:
-        await run(database, Archive(database))
+        backend = environ.get("AUDIT_BACKEND", "postgres")
+        if backend == "b2":
+            archive = BackblazeArchive(
+                environ["B2_ENDPOINT"], environ["B2_BUCKET"], environ["B2_REGION"],
+                int(environ["B2_RETENTION_DAYS"]), secret("B2_KEY_ID"), secret("B2_APPLICATION_KEY"),
+            )
+        elif backend == "postgres" and not deployed():
+            archive = Archive(database)
+        else:
+            raise ValueError("Deployed audit workers require Backblaze Object Lock")
+        await run(database, archive)
     finally:
+        if isinstance(archive, BackblazeArchive):
+            archive.close()
         await database.close()
 
 

@@ -38,6 +38,7 @@ class User(Base):
             name="ck_users_status",
         ),
         CheckConstraint("auth_version >= 1", name="ck_users_auth_version"),
+        CheckConstraint("(status = 'PENDING_EMAIL' AND NOT email_verified) OR (status IN ('ACTIVE','MFA_ENROLLMENT_REQUIRED') AND email_verified) OR status = 'DISABLED'", name="ck_users_email_state"),
     )
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     email_normalized: Mapped[str] = mapped_column(String(254))
@@ -58,6 +59,7 @@ class EmailChallenge(Base):
     )
     challenge_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    binding: Mapped[dict | None] = mapped_column(JSONB)
     otp_hmac: Mapped[str] = mapped_column(String(128))
     purpose: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -84,6 +86,7 @@ class MfaRecoveryCode(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     code_hash: Mapped[str] = mapped_column(String(256))
+    key_version: Mapped[str] = mapped_column(String(64), server_default=text("'local-v1'"))
     used_at: Mapped[datetime | None]
 
 
@@ -113,6 +116,7 @@ class SecurityEvent(Base):
     event_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     request_id: Mapped[UUID] = mapped_column(index=True)
     actor_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    subject_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
     event_type: Mapped[str] = mapped_column(String(64))
     result: Mapped[str] = mapped_column(String(24))
     occurred_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -138,6 +142,8 @@ class AuditOutbox(Base):
     etag: Mapped[str | None] = mapped_column(String(128))
     version_id: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None]
+    retention_mode: Mapped[str | None] = mapped_column(String(16))
+    archive_checksum: Mapped[str | None] = mapped_column(String(64))
     retain_until: Mapped[datetime | None]
 
 
@@ -149,3 +155,16 @@ class ArchivedEvent(Base):
     payload: Mapped[str] = mapped_column(Text)
     checksum: Mapped[str] = mapped_column(String(64))
     stored_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+
+class MailJob(Base):
+    __tablename__ = "mail_jobs"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[str] = mapped_column(String(32))
+    ciphertext: Mapped[bytes]
+    expires_at: Mapped[datetime]
+    next_attempt_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    delivered_at: Mapped[datetime | None]
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))

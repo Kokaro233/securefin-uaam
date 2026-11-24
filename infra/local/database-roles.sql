@@ -8,6 +8,7 @@ CREATE ROLE securefin_runtime LOGIN PASSWORD :'runtime_password';
 REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"DBNAME" TO securefin_migration, securefin_runtime;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT CREATE ON DATABASE :"DBNAME" TO securefin_migration;
 GRANT USAGE, CREATE ON SCHEMA public TO securefin_migration;
 GRANT USAGE ON SCHEMA public TO securefin_runtime;
 COMMIT;

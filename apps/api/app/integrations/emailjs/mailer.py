@@ -38,9 +38,9 @@ class EmailJsMailer:
                     await sleep(1.1)
             else:
                 log.warning("Email delivery throttled for request %s", request_id)
-                return
+                return False
             if expires_at <= datetime.now(UTC):
-                return
+                return False
             payload = {
                 "service_id": self.service, "template_id": self.templates[purpose],
                 "user_id": self.public_key, "accessToken": self.private_key,
@@ -52,5 +52,7 @@ class EmailJsMailer:
             response = await self.client.post(URL, json=payload)
             if not response.is_success:
                 log.warning("Email delivery rejected for request %s (HTTP %s)", request_id, response.status_code)
+            return response.is_success
         except (RedisError, httpx.HTTPError) as exc:
             log.warning("Email delivery failed for request %s (%s)", request_id, type(exc).__name__)
+            return False

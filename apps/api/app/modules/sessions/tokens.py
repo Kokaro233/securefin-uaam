@@ -44,6 +44,8 @@ class Tokens:
         return (unsigned + b"." + b64(signature)).decode("ascii"), claims
 
     def verify(self, token):
+        if not isinstance(token, str):
+            return None
         parts = token.split(".")
         if len(token) > 4096 or len(parts) != 3 or not all(PART.fullmatch(part) for part in parts):
             return None

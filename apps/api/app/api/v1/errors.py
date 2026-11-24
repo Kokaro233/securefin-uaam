@@ -1,3 +1,4 @@
+import hmac
 import logging
 from uuid import uuid4
 
@@ -8,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.api.v1.schemas import ApiError, ErrorResponse
+from app.deployment import ingress_required, secret, source_ip
 from app.modules.audit.service import record
 from app.modules.security.body import JsonBody
 
@@ -19,6 +21,7 @@ MESSAGES = {
     403: ("ACCESS_DENIED", "Access denied."),
     404: ("NOT_FOUND", "The requested resource was not found."),
     405: ("METHOD_NOT_ALLOWED", "This method is not allowed."),
+    408: ("REQUEST_TIMEOUT", "The request timed out."),
     409: ("CONFLICT", "The request conflicts with the current state."),
     413: ("PAYLOAD_TOO_LARGE", "The request body is too large."),
     415: ("UNSUPPORTED_MEDIA_TYPE", "Send an uncompressed JSON request body."),
@@ -35,6 +38,8 @@ def error_response(request, status, headers=None):
     body = ErrorResponse(error=ApiError(code=code, message=message, request_id=request_id))
     response = JSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
     response.headers["X-Request-ID"] = str(request_id)
+    if status == 401:
+        response.headers["WWW-Authenticate"] = "Bearer"
     return response
 
 
@@ -51,6 +56,13 @@ async def record_denial(request, status):
     if not denied:
         return
     request_id = request.state.request_id
+    auth = getattr(request.app.state, "auth", None)
+    if auth and getattr(request.state, "actor_id", None) is None:
+        try:
+            await auth.limiter.check("anonymous-audit", source_ip(request), source_ip(request))
+        except HTTPException:
+            log.warning("Anonymous denial audit aggregated for request %s", request_id)
+            return
     try:
         async with database.transaction() as session:
             await record(session, request_id, "ACCESS_DENIED", getattr(request.state, "actor_id", None),
@@ -66,7 +78,13 @@ def install_errors(app: FastAPI):
     async def request_id(request: Request, call_next):
         request.state.request_id = uuid4()
         try:
-            response = await call_next(request)
+            denied = False
+            if ingress_required() and request.scope["path"].startswith("/v1/"):
+                expected = secret("INGRESS_SERVICE_KEY")
+                received = request.headers.getlist("x-securefin-service-key")
+                if not expected or len(received) != 1 or not hmac.compare_digest(expected, received[0]):
+                    denied = True
+            response = error_response(request, 403) if denied else await call_next(request)
         except Exception as exc:  # noqa: BLE001 - redact unexpected failures at the HTTP boundary
             log.error("Request %s failed (%s)", request.state.request_id, type(exc).__name__)
             response = error_response(request, 500)
@@ -75,6 +93,11 @@ def install_errors(app: FastAPI):
         if request.scope["path"].startswith("/v1/"):
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error(request: Request, exc: SQLAlchemyError):
+        log.error("Database unavailable for request %s (%s)", request.state.request_id, type(exc).__name__)
+        return error_response(request, 503)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):

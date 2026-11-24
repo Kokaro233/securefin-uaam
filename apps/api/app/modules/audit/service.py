@@ -41,7 +41,7 @@ async def record(
 
     event = SecurityEvent(
         event_id=uuid4(), request_id=request_id or uuid4(), actor_id=actor_id,
-        event_type=action, result=result, occurred_at=datetime.now(UTC), metadata_redacted=details,
+        subject_id=subject_id, event_type=action, result=result, occurred_at=datetime.now(UTC), metadata_redacted=details,
     )
     payload = encode({
         "event_id": str(event.event_id),

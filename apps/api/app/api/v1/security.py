@@ -1,22 +1,51 @@
 from datetime import UTC, datetime
+from secrets import token_hex
 from typing import Annotated
 
-from anyio.to_thread import run_sync
 from fastapi import APIRouter, Request, Response
-from pydantic import Field, SecretStr
-from sqlalchemy import select
+from pydantic import BaseModel, Field, SecretStr
+from sqlalchemy import delete, select
 from starlette.exceptions import HTTPException
 
-from app.api.v1.auth import limit
-from app.api.v1.customer import Actor
+from app.api.dependencies import Actor
+from app.api.v1.auth import Result, limit
 from app.api.v1.mfa import Ticket
 from app.api.v1.sessions import bearer, service, unavailable
 from app.integrations.redis.sessions import SessionUnavailable
 from app.modules.audit.service import record
-from app.modules.email_verification.challenges import MFA_PURPOSES, MFA_VERIFIED
-from app.modules.identity.models import MfaCredential, OidcIdentity, SecurityEvent
+from app.modules.email_verification.challenges import MFA_PURPOSES
+from app.modules.identity.models import (
+    MfaCredential,
+    MfaRecoveryCode,
+    OidcIdentity,
+    SecurityEvent,
+)
+from app.modules.mfa.step_up import check
 
 router = APIRouter(prefix="/me")
+
+
+class SessionView(BaseModel):
+    id: str
+    issued_at: int
+    expires_at: int
+    current: bool
+
+
+class OwnEvent(BaseModel):
+    event_type: str
+    result: str
+    occurred_at: datetime
+
+
+class SecuritySummary(BaseModel):
+    email_verified: bool
+    mfa_enabled: bool
+    google_linked: bool
+    active_sessions: int
+    google_available: bool
+    mfa_replacement_available: bool = False
+    recovery_regeneration_available: bool = True
 
 
 class PasswordChange(Ticket):
@@ -28,7 +57,7 @@ def index_owner(actor):
 
 
 @router.get("/security-summary")
-async def summary(request: Request, actor: Actor):
+async def summary(request: Request, actor: Actor) -> Result[SecuritySummary]:
     sessions = service(request)
     try:
         members = await sessions.store.members(index_owner(actor))
@@ -40,7 +69,8 @@ async def summary(request: Request, actor: Actor):
             OidcIdentity.user_id == actor.id, OidcIdentity.provider == "google",
         ))
     return {"data": {"email_verified": actor.email_verified, "mfa_enabled": bool(mfa and mfa.enabled_at),
-                     "google_linked": google is not None, "active_sessions": len(members)}}
+                     "google_linked": google is not None, "active_sessions": len(members),
+                     "google_available": getattr(request.app.state, "google", None) is not None}}
 
 
 async def own_sessions(request, actor):
@@ -56,9 +86,9 @@ async def own_sessions(request, actor):
 
 
 @router.get("/sessions")
-async def sessions_list(request: Request, actor: Actor):
+async def sessions_list(request: Request, actor: Actor) -> Result[list[SessionView]]:
     current, members = await own_sessions(request, actor)
-    return {"data": [{"id": jti, "expires_at": expires, "current": jti == current} for jti, expires in members]}
+    return {"data": [{"id": jti, "issued_at": expires - 900, "expires_at": expires, "current": jti == current} for jti, expires in members]}
 
 
 async def revoke(request, actor, session_id=None):
@@ -84,10 +114,10 @@ async def revoke_session(session_id: str, request: Request, actor: Actor):
 
 
 @router.get("/security-events")
-async def events(request: Request, actor: Actor):
+async def events(request: Request, actor: Actor) -> Result[list[OwnEvent]]:
     async with request.app.state.database.transaction() as db:
         rows = await db.execute(select(SecurityEvent.event_type, SecurityEvent.result, SecurityEvent.occurred_at)
-                                .where(SecurityEvent.actor_id == actor.id)
+                                .where((SecurityEvent.actor_id == actor.id) | (SecurityEvent.subject_id == actor.id))
                                 .order_by(SecurityEvent.occurred_at.desc(), SecurityEvent.event_id).limit(25))
         return {"data": [dict(row) for row in rows.mappings()]}
 
@@ -102,19 +132,10 @@ async def change_password(form: PasswordChange, request: Request, actor: Actor):
     if not verified:
         raise HTTPException(401)
     _, claims = verified
-    encoded = await run_sync(auth.hasher.hash, form.password.get_secret_value(), limiter=auth.slots)
+    encoded = await auth.password_work(auth.hasher.hash, form.password.get_secret_value())
     async with sessions.database.transaction() as db:
-        bound = await sessions.mfa.bind(db, form.challenge_id, form.ticket.get_secret_value(), MFA_VERIFIED)
-        if not bound or bound[0].id != actor.id or bound[0].auth_version != actor.auth_version:
-            raise HTTPException(403)
-        user, challenge = bound
-        if int(challenge.created_at.timestamp()) < claims["iat"]:
-            raise HTTPException(403)
-        try:
-            if not await sessions.store.contains(claims["jti"], token):
-                raise HTTPException(401)
-        except SessionUnavailable:
-            raise unavailable(request) from None
+        user, challenge = await check(sessions, db, actor, claims, token, "change_password",
+                                      actor.id, form.password.get_secret_value(), form)
         now = datetime.now(UTC)
         user.password_hash, user.password_changed_at = encoded, now
         user.auth_version += 1
@@ -122,3 +143,32 @@ async def change_password(form: PasswordChange, request: Request, actor: Actor):
         await auth.challenges.invalidate(db, user.id, MFA_PURPOSES, now)
         await record(db, request.state.request_id, "PASSWORD_CHANGED", user.id, subject_id=user.id)
     return Response(status_code=204)
+
+
+class RecoveryCodes(BaseModel):
+    recovery_codes: list[str]
+
+
+@router.post("/recovery-codes/regenerate")
+async def regenerate_recovery_codes(form: Ticket, request: Request, actor: Actor) -> Result[RecoveryCodes]:
+    sessions = service(request)
+    await limit(sessions.mfa.auth, request, "regenerate-recovery", str(actor.id))
+    token = bearer(request)
+    verified = sessions.tokens.verify(token)
+    if not verified:
+        raise HTTPException(401)
+    _, claims = verified
+    async with sessions.database.transaction() as db:
+        try:
+            user, proof = await check(sessions, db, actor, claims, token,
+                                      "regenerate_recovery_codes", actor.id, None, form)
+        except SessionUnavailable:
+            raise unavailable(request) from None
+        raw = [token_hex(16) for _ in range(8)]
+        await db.execute(delete(MfaRecoveryCode).where(MfaRecoveryCode.user_id == user.id))
+        db.add_all(MfaRecoveryCode(user_id=user.id, code_hash=sessions.mfa.recovery_digest(user.id, code),
+                                  key_version=sessions.mfa.recovery_version)
+                   for code in raw)
+        proof.consumed_at = datetime.now(UTC)
+        await record(db, request.state.request_id, "RECOVERY_CODES_REGENERATED", user.id, subject_id=user.id)
+    return Result(data=RecoveryCodes(recovery_codes=["-".join(code[i:i + 8] for i in range(0, 32, 8)) for code in raw]))

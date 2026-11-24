@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI
@@ -9,6 +11,13 @@ from app.api.v1.schemas import PublicUser, RegisterRequest
 from app.modules.identity.models import User
 
 
+def test_openapi_matches_checked_contract():
+    from app.main import app
+
+    snapshot = Path(__file__).resolve().parents[3] / "tests/evidence/backend-review/openapi.json"
+    assert app.openapi() == json.loads(snapshot.read_text())
+
+
 def test_user_response_uses_allowlist():
     user = User(
         id=uuid4(), email_normalized="alice@example.org", full_name="Alice",
@@ -16,7 +25,7 @@ def test_user_response_uses_allowlist():
     )
     assert PublicUser.model_validate(user).model_dump(mode="json") == {
         "id": str(user.id), "email": user.email_normalized,
-        "full_name": "Alice", "email_verified": False,
+        "full_name": "Alice", "email_verified": False, "role": "System_Admin",
     }
 
 

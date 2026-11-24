@@ -27,7 +27,7 @@ class PersistentSigning(LocalSigning):
         self.kid, self._key = kid, key
         self.public_keys = {kid: key.public_key()}
         for key_id, path in public_keys.items():
-            if not KEY_ID.fullmatch(key_id) or not isinstance(path, str):
+            if not isinstance(key_id, str) or not KEY_ID.fullmatch(key_id) or not isinstance(path, str):
                 raise ValueError("Invalid retired session key configuration")
             public = serialization.load_pem_public_key(Path(path).read_bytes())
             if not isinstance(public, rsa.RSAPublicKey) or public.key_size < 2048:

@@ -12,9 +12,10 @@ RESET = "PASSWORD_RESET"
 MFA_LOGIN = "MFA_LOGIN"
 MFA_ENROLL = "MFA_ENROLL"
 MFA_VERIFIED = "MFA_VERIFIED"
-MFA_PURPOSES = (MFA_LOGIN, MFA_ENROLL, MFA_VERIFIED)
+STEP_UP = "STEP_UP"
+MFA_PURPOSES = (MFA_LOGIN, MFA_ENROLL, MFA_VERIFIED, STEP_UP)
 COOLDOWN = timedelta(seconds=60)
-LIFETIME = {EMAIL_OTP: 300, RESET: 900, MFA_LOGIN: 300, MFA_ENROLL: 300, MFA_VERIFIED: 60}
+LIFETIME = {EMAIL_OTP: 300, RESET: 900, MFA_LOGIN: 300, MFA_ENROLL: 300, MFA_VERIFIED: 60, STEP_UP: 60}
 
 
 class Challenges:
@@ -32,7 +33,7 @@ class Challenges:
             EmailChallenge.consumed_at.is_(None),
         ).values(consumed_at=now))
 
-    async def issue(self, session, user, purpose, *, cooldown=False, now=None):
+    async def issue(self, session, user, purpose, *, cooldown=False, now=None, binding=None):
         # I rely on the callers locking the user row before they issue or consume a challenge.
         now = now or datetime.now(UTC)
         previous = await session.scalar(select(EmailChallenge).where(
@@ -52,7 +53,7 @@ class Challenges:
                     break
         session.add(EmailChallenge(
             challenge_id=challenge_id, user_id=user.id, purpose=purpose,
-            otp_hmac=self.digest(user, challenge_id, purpose, secret),
+            binding=binding, otp_hmac=self.digest(user, challenge_id, purpose, secret),
             created_at=now, expires_at=now + timedelta(seconds=LIFETIME[purpose]),
         ))
         return challenge_id, secret

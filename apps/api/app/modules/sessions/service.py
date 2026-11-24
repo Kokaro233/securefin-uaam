@@ -28,7 +28,11 @@ class Sessions:
             await record(session, request_id, "SESSION_ISSUED", user.id, subject_id=user.id, result="APPROVED")
         # I commit the consumption before enabling the bearer token. If the Redis write fails, the user just has to sign in again.
         owner = f"{claims['sub']}:{claims['auth_version']}"
-        await self.store.create(claims["jti"], token, claims["exp"], owner)
+        try:
+            await self.store.create(claims["jti"], token, claims["exp"], owner)
+        except SessionUnavailable:
+            await self.session_event(request_id, user.id, "SESSION_ISSUED", result="FAILED")
+            raise
         try:
             await self.session_event(request_id, user.id, "SESSION_ISSUED")
         except SQLAlchemyError:
@@ -63,8 +67,12 @@ class Sessions:
         if not ids:
             return
         await self.session_event(request_id, user_id, "SESSION_REVOKED", result="REQUESTED", count=len(ids))
-        await self.store.revoke_owned(owner, ids)
-        await self.session_event(request_id, user_id, "SESSION_REVOKED", count=len(ids))
+        try:
+            count = await self.store.revoke_owned(owner, ids)
+        except SessionUnavailable:
+            await self.session_event(request_id, user_id, "SESSION_REVOKED", result="FAILED")
+            raise
+        await self.session_event(request_id, user_id, "SESSION_REVOKED", count=count)
 
     async def logout(self, token, request_id=None):
         verified = self.tokens.verify(token)

@@ -28,11 +28,12 @@ def event_summary():
         (archived & (AuditOutbox.retain_until.is_(None) | AuditOutbox.version_id.is_(None)
                      | AuditOutbox.etag.is_(None) | AuditOutbox.archived_at.is_(None)), "UNVERIFIED"),
         (archived & (AuditOutbox.retain_until <= func.now()), "RETENTION_ENDED"),
-        (archived, "ARCHIVED"),
+        (archived & (AuditOutbox.retention_mode == "COMPLIANCE") & AuditOutbox.archive_checksum.is_not(None), "ARCHIVED"),
+        (archived, "UNVERIFIED"),
         else_="PENDING",
     ).label("archive_status")
     return select(SecurityEvent.event_id, SecurityEvent.request_id, SecurityEvent.actor_id,
-                  SecurityEvent.event_type, SecurityEvent.result, SecurityEvent.occurred_at,
+                  SecurityEvent.subject_id, SecurityEvent.event_type, SecurityEvent.result, SecurityEvent.occurred_at,
                   status).outerjoin(AuditOutbox, AuditOutbox.event_id == SecurityEvent.event_id)
 
 

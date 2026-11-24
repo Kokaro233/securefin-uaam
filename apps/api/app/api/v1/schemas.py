@@ -39,6 +39,7 @@ class PublicUser(BaseModel):
     email: EmailStr = Field(validation_alias="email_normalized")
     full_name: str
     email_verified: bool
+    role: str
 
 
 class PageParams(BaseModel):

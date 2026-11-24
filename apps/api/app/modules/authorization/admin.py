@@ -5,8 +5,8 @@ from starlette.exceptions import HTTPException
 
 from app.modules.audit.service import record
 from app.modules.authorization.policy import Permission, require
-from app.modules.email_verification.challenges import MFA_VERIFIED
 from app.modules.identity.models import MfaCredential, User
+from app.modules.mfa.step_up import check
 
 
 async def keep_an_admin(session, target, role, status):
@@ -31,14 +31,8 @@ async def change_user(sessions, actor, token, target_id, action, requested, proo
     async with sessions.database.transaction() as session:
         # I serialize changes across admins, so two demotions at the same time can't leave us with zero active admins.
         await session.execute(text("SELECT pg_advisory_xact_lock(523927104)"))
-        bound = await sessions.mfa.bind(session, proof.challenge_id, proof.ticket.get_secret_value(), MFA_VERIFIED)
-        if not bound:
-            raise HTTPException(403)
-        current, challenge = bound
-        if current.id != actor.id or int(challenge.created_at.timestamp()) < claims["iat"]:
-            raise HTTPException(403)
-        if current.auth_version != actor.auth_version or not await sessions.store.contains(claims["jti"], token):
-            raise HTTPException(401)
+        current, challenge = await check(sessions, session, actor, claims, token,
+                                         action.value, target_id, requested, proof)
         require(current, action)
         target = await session.get(User, target_id, with_for_update=True)
         if target is None:

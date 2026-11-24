@@ -1,3 +1,6 @@
+from time import monotonic
+
+from anyio import fail_after
 from starlette.datastructures import Headers
 from starlette.requests import Request
 
@@ -41,8 +44,14 @@ class JsonBody:
             return
 
         body = bytearray()
+        deadline = monotonic() + 10
         while True:
-            message = await receive()
+            try:
+                with fail_after(max(0, deadline - monotonic())):
+                    message = await receive()
+            except TimeoutError:
+                await fail(408)
+                return
             if message["type"] == "http.disconnect":
                 await fail(400)
                 return

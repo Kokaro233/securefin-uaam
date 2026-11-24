@@ -1,12 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 
-from anyio import CapacityLimiter
+from anyio import CapacityLimiter, WouldBlock
 from anyio.to_thread import run_sync
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from starlette.exceptions import HTTPException
 
 from app.modules.audit.service import record
 from app.modules.email_verification.challenges import (
@@ -19,6 +20,7 @@ from app.modules.email_verification.challenges import (
     RESET,
     Challenges,
 )
+from app.modules.email_verification.delivery import queue
 from app.modules.identity.models import User
 
 PENDING = "PENDING_EMAIL"
@@ -40,6 +42,16 @@ class Authentication:
         except (InvalidHashError, VerificationError):
             return False
 
+    async def password_work(self, function, *args):
+        try:
+            self.slots.acquire_nowait()
+        except WouldBlock:
+            raise HTTPException(503, headers={"Retry-After": "1"}) from None
+        try:
+            return await run_sync(function, *args)
+        finally:
+            self.slots.release()
+
     async def locked_user(self, session, email):
         return await session.scalar(select(User).where(User.email_normalized == email).with_for_update())
 
@@ -47,7 +59,9 @@ class Authentication:
         now = datetime.now(UTC)
         issued = await self.challenges.issue(session, user, purpose, cooldown=cooldown, now=now)
         if issued:
-            return now + timedelta(seconds=LIFETIME[purpose]), issued[1]
+            expiry = now + timedelta(seconds=LIFETIME[purpose])
+            queue(session, self, user, purpose, issued[1], expiry, issued[0])
+            return expiry, issued[1]
         return None
 
     async def register(self, email, full_name):
@@ -75,7 +89,7 @@ class Authentication:
             if not await self.challenges.consume(session, user, EMAIL_OTP, code):
                 return False
             # I only set the real password after the user proves they own the mailbox.
-            user.password_hash = await run_sync(self.hasher.hash, password, limiter=self.slots)
+            user.password_hash = await self.password_work(self.hasher.hash, password)
             user.password_changed_at = datetime.now(UTC)
             user.email_verified, user.status = True, ENROLL
             await record(session, request_id, "EMAIL_VERIFIED", user.id, subject_id=user.id)
@@ -83,11 +97,21 @@ class Authentication:
 
     async def login(self, email, password, request_id=None):
         async with self.database.transaction() as session:
-            user = await self.locked_user(session, email)
+            user = await session.scalar(select(User).where(User.email_normalized == email))
             eligible = user is not None and user.email_verified and user.status in VERIFIED
             encoded = user.password_hash if eligible else self.dummy_hash
-            if not await run_sync(self.verify, encoded, password, limiter=self.slots) or not eligible:
+            version = user.auth_version if eligible else None
+        if not await self.password_work(self.verify, encoded, password) or not eligible:
+            return None
+        async with self.database.transaction() as session:
+            user = await self.locked_user(session, email)
+            if (not user or not user.email_verified or user.status not in VERIFIED
+                    or user.auth_version != version or user.password_hash != encoded):
                 return None
+            if self.hasher.check_needs_rehash(encoded):
+                user.password_hash = await self.password_work(self.hasher.hash, password)
+                await session.flush()
+                await session.refresh(user)
             purpose = MFA_ENROLL if user.status == ENROLL else MFA_LOGIN
             await self.challenges.invalidate(session, user.id, (MFA_VERIFIED,), datetime.now(UTC))
             challenge_id, ticket = await self.challenges.issue(session, user, purpose)
@@ -95,7 +119,7 @@ class Authentication:
             return {"status": "MFA_PENDING", "purpose": purpose, "challenge_id": challenge_id, "ticket": ticket}
 
     async def reset(self, email, token, password, request_id=None):
-        encoded = await run_sync(self.hasher.hash, password, limiter=self.slots)
+        encoded = await self.password_work(self.hasher.hash, password)
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
             if not user or not user.email_verified or user.status not in VERIFIED:
