@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.api.v1.schemas import ApiError, ErrorResponse
+from app.modules.security.body import JsonBody
 
 log = logging.getLogger("securefin.api")
 
@@ -17,6 +18,8 @@ MESSAGES = {
     404: ("NOT_FOUND", "The requested resource was not found."),
     405: ("METHOD_NOT_ALLOWED", "This method is not allowed."),
     409: ("CONFLICT", "The request conflicts with the current state."),
+    413: ("PAYLOAD_TOO_LARGE", "The request body is too large."),
+    415: ("UNSUPPORTED_MEDIA_TYPE", "Send an uncompressed JSON request body."),
     422: ("INVALID_INPUT", "Check the request fields and try again."),
     429: ("RATE_LIMITED", "Too many requests. Try again later."),
     500: ("INTERNAL_ERROR", "The service could not complete the request."),
@@ -34,6 +37,8 @@ def error_response(request, status, headers=None):
 
 
 def install_errors(app: FastAPI):
+    app.add_middleware(JsonBody, reject=error_response)
+
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         request.state.request_id = uuid4()
@@ -43,7 +48,8 @@ def install_errors(app: FastAPI):
             log.error("Request %s failed (%s)", request.state.request_id, type(exc).__name__)
             response = error_response(request, 500)
         response.headers["X-Request-ID"] = str(request.state.request_id)
-        if request.url.path.startswith(("/v1/auth/", "/v1/mfa/", "/v1/me", "/v1/admin/", "/v1/staff/")):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.scope["path"].startswith("/v1/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 

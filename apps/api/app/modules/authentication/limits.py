@@ -4,6 +4,10 @@ from ipaddress import ip_address
 from redis.exceptions import RedisError
 from starlette.exceptions import HTTPException
 
+WINDOW = 60
+SOURCE_LIMIT = 30
+ACCOUNT_LIMIT = 5
+
 COUNTS = """
 for i, key in ipairs(KEYS) do
     local attempts = redis.call('INCR', key)
@@ -30,9 +34,9 @@ class RateLimit:
         try:
             allowed = await self.redis.eval(
                 COUNTS, 2, self.bucket(action, "source", source),
-                self.bucket(action, "account", address), 60, 30, 5,
+                self.bucket(action, "account", address), WINDOW, SOURCE_LIMIT, ACCOUNT_LIMIT,
             )
         except RedisError:
             raise HTTPException(503) from None
         if not allowed:
-            raise HTTPException(429, headers={"Retry-After": "60"})
+            raise HTTPException(429, headers={"Retry-After": str(WINDOW)})
