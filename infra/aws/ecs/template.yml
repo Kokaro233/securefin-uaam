@@ -1,0 +1,443 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Parameters:
+  NetworkStack: {Type: String}
+  DataStack: {Type: String}
+  AuditStack: {Type: String}
+  Environment:
+    Type: String
+    AllowedValues: [staging, production]
+  ImageDigest:
+    Type: String
+    AllowedPattern: 'sha256:[a-f0-9]{64}'
+  CertificateArn:
+    Type: String
+    Description: Issued ACM certificate for the internal ALB origin hostname
+  AppSecretArn:
+    Type: String
+    Description: ARN of the environment-specific Secrets Manager auth and EmailJS secret
+  EnableServices:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  ApiCount:
+    Type: Number
+    MinValue: 1
+    MaxValue: 3
+    Default: 1
+
+Conditions:
+  Start: !Equals [!Ref EnableServices, 'true']
+
+Resources:
+  Cluster:
+    Type: AWS::ECS::Cluster
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 14}
+  MigrationLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 14}
+
+  ImageAndLogs:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ecr:GetAuthorizationToken
+            Resource: '*'
+          - Effect: Allow
+            Action: ['ecr:BatchCheckLayerAvailability', 'ecr:GetDownloadUrlForLayer', 'ecr:BatchGetImage']
+            Resource:
+              Fn::ImportValue: !Sub '${DataStack}-RepositoryArn'
+          - Effect: Allow
+            Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
+            Resource:
+              - !GetAtt ApiLogs.Arn
+              - !GetAtt MigrationLogs.Arn
+              - Fn::Sub:
+                  - 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${LogGroup}:*'
+                  - LogGroup:
+                      Fn::ImportValue: !Sub '${AuditStack}-WorkerLogs'
+
+  ApiExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*'}
+      ManagedPolicyArns: [!Ref ImageAndLogs]
+      Policies:
+        - PolicyName: InjectTaskSecrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref AppSecretArn
+                  - Fn::ImportValue: !Sub '${DataStack}-ApiDbSecret'
+                  - Fn::ImportValue: !Sub '${DataStack}-CacheSecret'
+  WorkerExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*'}
+      ManagedPolicyArns: [!Ref ImageAndLogs]
+      Policies:
+        - PolicyName: InjectTaskSecrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - Fn::ImportValue: !Sub '${DataStack}-WorkerDbSecret'
+  MigrationExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*'}
+      ManagedPolicyArns: [!Ref ImageAndLogs]
+      Policies:
+        - PolicyName: InjectTaskSecrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - Fn::ImportValue: !Sub '${DataStack}-DatabaseAdminSecret'
+                  - Fn::ImportValue: !Sub '${DataStack}-ApiDbSecret'
+                  - Fn::ImportValue: !Sub '${DataStack}-MigrationDbSecret'
+                  - Fn::ImportValue: !Sub '${DataStack}-WorkerDbSecret'
+
+  SigningKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: SecureFin RS256 signing key
+      KeySpec: RSA_2048
+      KeyUsage: SIGN_VERIFY
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'}
+            Action: 'kms:*'
+            Resource: '*'
+  MfaKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: SecureFin TOTP key
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'}
+            Action: 'kms:*'
+            Resource: '*'
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*'}
+      Policies:
+        - PolicyName: ApiKeys
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: kms:GetPublicKey
+                Resource: !GetAtt SigningKey.Arn
+              - Effect: Allow
+                Action: kms:Sign
+                Resource: !GetAtt SigningKey.Arn
+                Condition: {StringEquals: {'kms:SigningAlgorithm': RSASSA_PKCS1_V1_5_SHA_256}}
+              - Effect: Allow
+                Action: ['kms:Encrypt', 'kms:Decrypt']
+                Resource: !GetAtt MfaKey.Arn
+                Condition:
+                  StringEquals:
+                    'kms:EncryptionContext:application': securefin
+                    'kms:EncryptionContext:purpose': totp
+                  'Null': {'kms:EncryptionContext:account_id': 'false'}
+
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internal
+      SecurityGroups:
+        - Fn::ImportValue: !Sub '${NetworkStack}-AlbGroup'
+      Subnets:
+        - Fn::ImportValue: !Sub '${NetworkStack}-AppSubnetA'
+        - Fn::ImportValue: !Sub '${NetworkStack}-AppSubnetB'
+      LoadBalancerAttributes:
+        - {Key: routing.http.drop_invalid_header_fields.enabled, Value: 'true'}
+        - {Key: routing.http.desync_mitigation_mode, Value: strictest}
+  ApiTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId:
+        Fn::ImportValue: !Sub '${NetworkStack}-Vpc'
+      Protocol: HTTP
+      Port: 8080
+      TargetType: ip
+      HealthCheckPath: /health/ready
+      HealthCheckTimeoutSeconds: 10
+      HealthCheckIntervalSeconds: 20
+      Matcher: {HttpCode: '200'}
+  Https:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Certificates: [{CertificateArn: !Ref CertificateArn}]
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref ApiTargets}]
+
+  ApiTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: ARM64}
+      Cpu: '512'
+      Memory: '1024'
+      ExecutionRoleArn: !GetAtt ApiExecutionRole.Arn
+      TaskRoleArn: !GetAtt ApiRole.Arn
+      ContainerDefinitions:
+        - Name: securefin
+          Essential: true
+          Image:
+            Fn::Sub:
+              - '${Repo}@${ImageDigest}'
+              - Repo:
+                  Fn::ImportValue: !Sub '${DataStack}-Repository'
+          ReadonlyRootFilesystem: true
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref ApiLogs
+              awslogs-region: !Ref 'AWS::Region'
+              awslogs-stream-prefix: tasks
+          PortMappings: [{ContainerPort: 8080, Protocol: tcp}]
+          Environment:
+            - {Name: APP_ENV, Value: !Ref Environment}
+            - {Name: AWS_REGION, Value: !Ref 'AWS::Region'}
+            - {Name: DATABASE_NAME, Value: securefin}
+            - Name: DATABASE_HOST
+              Value:
+                Fn::ImportValue: !Sub '${DataStack}-DatabaseHost'
+            - {Name: RDS_CA_FILE, Value: /etc/ssl/certs/rds-bundle.pem}
+            - {Name: DATABASE_USER, Value: securefin_runtime}
+            - Name: REDIS_HOST
+              Value:
+                Fn::ImportValue: !Sub '${DataStack}-CacheHost'
+            - {Name: MFA_SECRET_BACKEND, Value: kms}
+            - {Name: MFA_KMS_KEY_ARN, Value: !GetAtt MfaKey.Arn}
+            - {Name: SESSION_SIGNING_BACKEND, Value: kms}
+            - {Name: SESSION_ACTIVE_KID, Value: key-v1}
+            - {Name: SESSION_KMS_KEYS, Value: !Sub '{"key-v1":"${SigningKey.Arn}"}'}
+            - {Name: SESSION_ISSUER, Value: !Sub 'urn:securefin:${AWS::StackName}'}
+            - {Name: SESSION_AUDIENCE, Value: securefin-api}
+          Secrets:
+            - Name: DATABASE_PASSWORD
+              ValueFrom:
+                Fn::ImportValue: !Sub '${DataStack}-ApiDbSecret'
+            - Name: REDIS_AUTH_TOKEN
+              ValueFrom:
+                Fn::ImportValue: !Sub '${DataStack}-CacheSecret'
+            - Name: AUTH_TOKEN_KEY
+              ValueFrom: !Sub '${AppSecretArn}:AUTH_TOKEN_KEY::'
+            - Name: MFA_RECOVERY_KEY
+              ValueFrom: !Sub '${AppSecretArn}:MFA_RECOVERY_KEY::'
+            - Name: EMAILJS_SERVICE_ID
+              ValueFrom: !Sub '${AppSecretArn}:EMAILJS_SERVICE_ID::'
+            - Name: EMAILJS_OTP_TEMPLATE_ID
+              ValueFrom: !Sub '${AppSecretArn}:EMAILJS_OTP_TEMPLATE_ID::'
+            - Name: EMAILJS_RESET_TEMPLATE_ID
+              ValueFrom: !Sub '${AppSecretArn}:EMAILJS_RESET_TEMPLATE_ID::'
+            - Name: EMAILJS_PUBLIC_KEY
+              ValueFrom: !Sub '${AppSecretArn}:EMAILJS_PUBLIC_KEY::'
+            - Name: EMAILJS_PRIVATE_KEY
+              ValueFrom: !Sub '${AppSecretArn}:EMAILJS_PRIVATE_KEY::'
+
+  WorkerTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: ARM64}
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt WorkerExecutionRole.Arn
+      TaskRoleArn:
+        Fn::ImportValue: !Sub '${AuditStack}-WorkerRole'
+      ContainerDefinitions:
+        - Name: securefin
+          Essential: true
+          Image:
+            Fn::Sub:
+              - '${Repo}@${ImageDigest}'
+              - Repo:
+                  Fn::ImportValue: !Sub '${DataStack}-Repository'
+          ReadonlyRootFilesystem: true
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group:
+                Fn::ImportValue: !Sub '${AuditStack}-WorkerLogs'
+              awslogs-region: !Ref 'AWS::Region'
+              awslogs-stream-prefix: tasks
+          Command: [python, -m, app.workers.audit_delivery]
+          Environment:
+            - {Name: APP_ENV, Value: !Ref Environment}
+            - {Name: AWS_REGION, Value: !Ref 'AWS::Region'}
+            - {Name: DATABASE_NAME, Value: securefin}
+            - Name: DATABASE_HOST
+              Value:
+                Fn::ImportValue: !Sub '${DataStack}-DatabaseHost'
+            - {Name: RDS_CA_FILE, Value: /etc/ssl/certs/rds-bundle.pem}
+            - {Name: DATABASE_USER, Value: securefin_audit_worker}
+            - Name: AUDIT_S3_BUCKET
+              Value:
+                Fn::ImportValue: !Sub '${AuditStack}-Bucket'
+            - {Name: AUDIT_S3_OWNER, Value: !Ref 'AWS::AccountId'}
+          Secrets:
+            - Name: DATABASE_PASSWORD
+              ValueFrom:
+                Fn::ImportValue: !Sub '${DataStack}-WorkerDbSecret'
+
+  MigrationTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: ARM64}
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt MigrationExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: securefin
+          Essential: true
+          Image:
+            Fn::Sub:
+              - '${Repo}@${ImageDigest}'
+              - Repo:
+                  Fn::ImportValue: !Sub '${DataStack}-Repository'
+          ReadonlyRootFilesystem: true
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref MigrationLogs
+              awslogs-region: !Ref 'AWS::Region'
+              awslogs-stream-prefix: tasks
+          Command: [python, -m, app.workers.db_setup]
+          Environment:
+            - {Name: APP_ENV, Value: !Ref Environment}
+            - {Name: AWS_REGION, Value: !Ref 'AWS::Region'}
+            - {Name: DATABASE_NAME, Value: securefin}
+            - Name: DATABASE_HOST
+              Value:
+                Fn::ImportValue: !Sub '${DataStack}-DatabaseHost'
+            - {Name: RDS_CA_FILE, Value: /etc/ssl/certs/rds-bundle.pem}
+            - {Name: DB_ADMIN_USER, Value: securefin_provisioner}
+          Secrets:
+            - Name: DB_ADMIN_PASSWORD
+              ValueFrom:
+                Fn::Sub:
+                  - '${Secret}:password::'
+                  - Secret:
+                      Fn::ImportValue: !Sub '${DataStack}-DatabaseAdminSecret'
+            - Name: MIGRATION_DB_PASSWORD
+              ValueFrom:
+                Fn::ImportValue: !Sub '${DataStack}-MigrationDbSecret'
+            - Name: API_DB_PASSWORD
+              ValueFrom:
+                Fn::ImportValue: !Sub '${DataStack}-ApiDbSecret'
+            - Name: AUDIT_DB_PASSWORD
+              ValueFrom:
+                Fn::ImportValue: !Sub '${DataStack}-WorkerDbSecret'
+
+  ApiService:
+    Type: AWS::ECS::Service
+    DependsOn: Https
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      PlatformVersion: '1.4.0'
+      TaskDefinition: !Ref ApiTask
+      DesiredCount: !If [Start, !Ref ApiCount, 0]
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets:
+            - Fn::ImportValue: !Sub '${NetworkStack}-AppSubnetA'
+            - Fn::ImportValue: !Sub '${NetworkStack}-AppSubnetB'
+          SecurityGroups:
+            - Fn::ImportValue: !Sub '${NetworkStack}-ApiGroup'
+      HealthCheckGracePeriodSeconds: 60
+      LoadBalancers:
+        - {ContainerName: securefin, ContainerPort: 8080, TargetGroupArn: !Ref ApiTargets}
+  WorkerService:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      PlatformVersion: '1.4.0'
+      TaskDefinition: !Ref WorkerTask
+      DesiredCount: !If [Start, 1, 0]
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets:
+            - Fn::ImportValue: !Sub '${NetworkStack}-AppSubnetA'
+            - Fn::ImportValue: !Sub '${NetworkStack}-AppSubnetB'
+          SecurityGroups:
+            - Fn::ImportValue: !Sub '${NetworkStack}-WorkerGroup'
+
+Outputs:
+  ClusterName: {Value: !Ref Cluster}
+  MigrationTask: {Value: !Ref MigrationTask}
+  LoadBalancer:
+    Value: !Ref Alb
+    Export: {Name: !Sub '${AWS::StackName}-AlbArn'}

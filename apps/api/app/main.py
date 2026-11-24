@@ -2,10 +2,15 @@ import json
 from asyncio import to_thread
 from contextlib import asynccontextmanager
 from os import environ
+from ssl import TLSVersion
 
 import httpx
 from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException
 
 from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
@@ -15,13 +20,16 @@ from app.api.v1.mfa import router as mfa_router
 from app.api.v1.security import router as security_router
 from app.api.v1.sessions import router as session_router
 from app.api.v1.staff import router as staff_router
-from app.integrations.database.session import Database
+from app.deployment import cloud
+from app.integrations.database.session import Database, database_url
 from app.integrations.emailjs.mailer import EmailJsMailer
 from app.integrations.kms.signing import KmsSigning, LocalSigning
 from app.integrations.kms.totp import KmsTotpCipher, LocalTotpCipher
 from app.integrations.redis.sessions import SessionStore
 from app.modules.authentication.limits import RateLimit
 from app.modules.authentication.service import Authentication
+from app.modules.email_verification.challenges import EMAIL_OTP, RESET
+from app.modules.identity.models import AuditOutbox
 from app.modules.mfa.service import Mfa
 from app.modules.sessions.service import Sessions
 from app.modules.sessions.tokens import KEY_ID, Tokens
@@ -60,11 +68,12 @@ async def session_tokens(region):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    url = environ.get("DATABASE_URL")
+    url = database_url()
     app.state.database = Database(url) if url else None
     app.state.auth = None
     app.state.mfa = None
     app.state.sessions = None
+    app.state.redis = None
     redis = None
     client = None
     try:
@@ -74,8 +83,16 @@ async def lifespan(app: FastAPI):
             if len(key) < 32 or not app.state.database:
                 raise RuntimeError("Authentication requires a database and at least 32 bytes of key material")
             region = environ.get("AWS_REGION", "")
-            redis = Redis.from_url(environ["REDIS_URL"], socket_connect_timeout=2, socket_timeout=2)
-            client = httpx.AsyncClient(timeout=6, follow_redirects=False)
+            if cloud():
+                redis = Redis(
+                    host=environ["REDIS_HOST"], password=environ["REDIS_AUTH_TOKEN"], ssl=True,
+                    ssl_check_hostname=True, ssl_min_version=TLSVersion.TLSv1_2,
+                    socket_connect_timeout=2, socket_timeout=2,
+                )
+            else:
+                redis = Redis.from_url(environ["REDIS_URL"], socket_connect_timeout=2, socket_timeout=2)
+            app.state.redis = redis
+            client = httpx.AsyncClient(timeout=6, follow_redirects=False, trust_env=not cloud())
             app.state.auth = Authentication(
                 app.state.database, RateLimit(redis, key), EmailJsMailer(redis, client), key,
             )
@@ -90,6 +107,10 @@ async def lifespan(app: FastAPI):
                     app.state.sessions = Sessions(app.state.mfa, tokens, SessionStore(redis))
         if environ.get("SESSION_SIGNING_BACKEND") and app.state.sessions is None:
             raise RuntimeError("Session signing requires configured authentication and MFA")
+        if cloud() and (
+            not app.state.sessions or not all(app.state.auth.mailer.ready(purpose) for purpose in (EMAIL_OTP, RESET))
+        ):
+            raise RuntimeError("Cloud deployment requires authentication, MFA, sessions and email configuration")
         yield
     finally:
         if client is not None:
@@ -100,7 +121,8 @@ async def lifespan(app: FastAPI):
             await app.state.database.close()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None if cloud() else "/docs",
+              redoc_url=None if cloud() else "/redoc", openapi_url=None if cloud() else "/openapi.json")
 install_errors(app)
 v1 = APIRouter(prefix="/v1")
 
@@ -108,6 +130,19 @@ v1 = APIRouter(prefix="/v1")
 @app.get("/health/live")
 async def live():
     return {"status": "ok"}
+
+
+@app.get("/health/ready", include_in_schema=False)
+async def ready():
+    if app.state.sessions is None:
+        raise HTTPException(503)
+    try:
+        async with app.state.database.transaction() as db:
+            await db.execute(select(AuditOutbox.payload).limit(0))
+        await app.state.redis.ping()
+    except (SQLAlchemyError, RedisError, OSError):
+        raise HTTPException(503) from None
+    return {"status": "ready"}
 
 
 @v1.get("/health/live")
