@@ -94,7 +94,7 @@ async def send_otp(form: EmailRequest, request: Request, tasks: BackgroundTasks,
 @router.post("/email-otp/verify")
 async def verify_otp(form: VerifyEmail, request: Request, auth: Auth) -> Result[Status]:
     await limit(auth, request, "otp-verify", form.email)
-    if not await auth.verify_email(form.email, form.code, form.password.get_secret_value()):
+    if not await auth.verify_email(form.email, form.code, form.password.get_secret_value(), request.state.request_id):
         raise HTTPException(400)
     return Result(data=Status(status="EMAIL_VERIFIED"))
 
@@ -102,7 +102,7 @@ async def verify_otp(form: VerifyEmail, request: Request, auth: Auth) -> Result[
 @router.post("/login/password")
 async def login(form: IdentityRequest, request: Request, auth: Auth) -> Result[Status | MfaPending]:
     await limit(auth, request, "login", form.email)
-    result = await auth.login(form.email, form.password.get_secret_value())
+    result = await auth.login(form.email, form.password.get_secret_value(), request.state.request_id)
     if result is None:
         raise HTTPException(401)
     data = MfaPending.model_validate(result) if result["status"] == "MFA_PENDING" else Status.model_validate(result)
@@ -122,6 +122,7 @@ async def request_reset(form: EmailRequest, request: Request, tasks: BackgroundT
 @router.post("/password-reset/confirm")
 async def confirm_reset(form: ResetPassword, request: Request, auth: Auth) -> Result[Status]:
     await limit(auth, request, "reset-confirm", form.email)
-    if not await auth.reset(form.email, form.token.get_secret_value(), form.password.get_secret_value()):
+    if not await auth.reset(form.email, form.token.get_secret_value(), form.password.get_secret_value(),
+                            request.state.request_id):
         raise HTTPException(400)
     return Result(data=Status(status="PASSWORD_RESET"))

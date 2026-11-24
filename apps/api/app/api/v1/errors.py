@@ -4,9 +4,11 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.api.v1.schemas import ApiError, ErrorResponse
+from app.modules.audit.service import record
 from app.modules.security.body import JsonBody
 
 log = logging.getLogger("securefin.api")
@@ -36,6 +38,27 @@ def error_response(request, status, headers=None):
     return response
 
 
+async def record_denial(request, status):
+    database = getattr(request.app.state, "database", None)
+    if database is None or not request.scope["path"].startswith("/v1/"):
+        return
+    operation = getattr(request.scope.get("route"), "name", "unknown")
+    denied = (
+        status in (401, 403)
+        or (status == 400 and operation in ("verify_otp", "confirm_reset"))
+        or (status == 404 and operation in ("account_by_id", "revoke_session"))
+    )
+    if not denied:
+        return
+    request_id = request.state.request_id
+    try:
+        async with database.transaction() as session:
+            await record(session, request_id, "ACCESS_DENIED", getattr(request.state, "actor_id", None),
+                         result="DENIED", operation=operation)
+    except SQLAlchemyError as exc:
+        log.error("Could not audit denied request %s (%s)", request_id, type(exc).__name__)
+
+
 def install_errors(app: FastAPI):
     app.add_middleware(JsonBody, reject=error_response)
 
@@ -59,4 +82,5 @@ def install_errors(app: FastAPI):
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
+        await record_denial(request, exc.status_code)
         return error_response(request, exc.status_code, exc.headers)
