@@ -1,5 +1,6 @@
 import os
 import stat
+import tempfile
 from base64 import b64encode
 from pathlib import Path
 from secrets import token_hex
@@ -42,12 +43,11 @@ for line in source.read_text().splitlines():
 values = {
     "POSTGRES_PASSWORD": token_hex(24), "API_DB_PASSWORD": token_hex(24),
     "AUDIT_DB_PASSWORD": token_hex(24), "MIGRATION_DB_PASSWORD": token_hex(24),
+    "MAINTENANCE_DB_PASSWORD": token_hex(24),
     "AUTH_TOKEN_KEY": token_hex(32), "MFA_LOCAL_KEY": token_hex(32),
     "MFA_RECOVERY_KEY": token_hex(32), "REDIS_PASSWORD": token_hex(24),
     "SESSION_PRIVATE_KEY_B64": b64encode(keyfile.read_bytes()).decode("ascii"), **mail,
 }
-import tempfile
-
 fd, temporary = tempfile.mkstemp(prefix=".runtime-", dir=folder)
 try:
     with os.fdopen(fd, "w") as stream:

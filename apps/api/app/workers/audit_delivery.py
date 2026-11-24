@@ -54,12 +54,21 @@ async def finish(database, job, **values):
     async with database.transaction() as session:
         result = await session.execute(update(AuditOutbox).where(
             AuditOutbox.id == job.id, AuditOutbox.lease_id == job.lease_id,
+            AuditOutbox.next_attempt_at > func.now(),
         ).values(lease_id=None, **values))
         if not result.rowcount:
             log.warning("Audit delivery lease changed for event %s", job.event_id)
 
 
 async def deliver(database, archive, job):
+    async with database.transaction() as session:
+        current = await session.scalar(select(AuditOutbox.id).where(
+            AuditOutbox.id == job.id, AuditOutbox.lease_id == job.lease_id,
+            AuditOutbox.next_attempt_at > func.now(), AuditOutbox.delivery_state != "DELIVERED",
+        ))
+    if current is None:
+        log.warning("Expired audit delivery skipped for event %s", job.event_id)
+        return
     try:
         if digest(job.payload) != job.payload_hash:
             raise ArchiveUnverified
@@ -73,6 +82,8 @@ async def deliver(database, archive, job):
         await finish(database, job, delivery_state="FAILED", next_attempt_at=func.now() + delay)
     else:
         if isinstance(stored_at, Receipt):
+            log.info("Audit storage receipt event=%s version=%s sha256=%s retain_until=%s",
+                     job.event_id, stored_at.version_id, stored_at.checksum, stored_at.retain_until.isoformat())
             await finish(database, job, delivery_state="DELIVERED", archived_at=func.now(),
                          etag=stored_at.etag, version_id=stored_at.version_id,
                          archive_checksum=stored_at.checksum, retention_mode=stored_at.mode,

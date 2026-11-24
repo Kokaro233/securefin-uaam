@@ -108,3 +108,86 @@ def test_cleanup_preserves_active_enrollment_and_audit():
             await database.close()
 
     asyncio.run(check())
+
+
+def test_mail_claims_release_locks_and_reject_stale_acknowledgements():
+    url = environ.get('MIGRATION_DATABASE_URL')
+    if not url:
+        pytest.skip('Run the isolated backend fixture')
+    from sqlalchemy import update
+
+    from app.modules.email_verification.delivery import claim, deliver_task, finish
+
+    class Mailer:
+        calls = 0
+
+        async def deliver(self, *_):
+            self.calls += 1
+            return True
+
+    async def check():
+        database = Database(url)
+        mailer = Mailer()
+        delivery = Delivery(database, Challenges(token_bytes(32)), mailer)
+        try:
+            address = f'lease-{uuid4().hex}@example.org'
+            async with database.transaction() as db:
+                user = User(email_normalized=address, full_name='Lease Fixture', password_hash='unused')
+                db.add(user)
+                await db.flush()
+                cid, code = await delivery.challenges.issue(db, user, EMAIL_OTP)
+                queue(db, delivery, user, EMAIL_OTP, code, datetime.now(UTC) + timedelta(minutes=5), cid)
+            claimed = await asyncio.gather(claim(delivery, address), claim(delivery, address))
+            tasks = [task for task in claimed if task]
+            assert len(tasks) == 1 and tasks[0].attempts == 1
+            first = tasks[0]
+            async with database.transaction() as db:
+                await db.execute(update(MailJob).where(MailJob.id == cid).values(lease_until=datetime.now(UTC) - timedelta(seconds=1)))
+            second = await claim(delivery, address)
+            assert second and second.lease_id != first.lease_id and second.attempts == 2
+            await finish(delivery, first, delivered=True)
+            async with database.transaction() as db:
+                row = await db.get(MailJob, cid)
+                assert row.delivered_at is None and row.lease_id == second.lease_id
+            await deliver_task(delivery, first)
+            assert mailer.calls == 0
+            await deliver_task(delivery, second)
+            assert mailer.calls == 1
+            async with database.transaction() as db:
+                row = await db.get(MailJob, cid)
+                assert row.delivered_at is not None and row.lease_id is None
+            assert await claim(delivery, address) is None
+        finally:
+            await database.close()
+
+    asyncio.run(check())
+
+
+def test_maintenance_account_cannot_modify_users_audit_or_schema():
+    url = environ.get('MAINTENANCE_DATABASE_URL')
+    if not url:
+        pytest.skip('Run the isolated backend fixture')
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    async def check():
+        database = Database(url)
+        try:
+            async with database.transaction() as db:
+                assert isinstance(await db.scalar(text('SELECT public.securefin_cleanup()')), int)
+            for statement in (
+                'SELECT password_hash FROM users',
+                "UPDATE users SET role = 'System_Admin' WHERE false",
+                'DELETE FROM security_events WHERE false',
+                'DELETE FROM audit_outbox WHERE false',
+                'DELETE FROM email_challenges WHERE false',
+                'CREATE TABLE public.unwanted_maintenance_table (id int)',
+            ):
+                with pytest.raises(DBAPIError) as error:
+                    async with database.transaction() as db:
+                        await db.execute(text(statement))
+                assert error.value.orig.sqlstate == '42501'
+        finally:
+            await database.close()
+
+    asyncio.run(check())

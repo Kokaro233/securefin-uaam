@@ -14,7 +14,7 @@ from app.modules.identity.models import User
 def test_openapi_matches_checked_contract():
     from app.main import app
 
-    snapshot = Path(__file__).resolve().parents[3] / "tests/evidence/backend-review/openapi.json"
+    snapshot = Path(__file__).resolve().parents[3] / "tests/contracts/openapi.json"
     assert app.openapi() == json.loads(snapshot.read_text())
 
 

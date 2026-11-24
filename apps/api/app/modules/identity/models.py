@@ -168,3 +168,5 @@ class MailJob(Base):
     next_attempt_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
     delivered_at: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    lease_id: Mapped[UUID | None]
+    lease_until: Mapped[datetime | None]

@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import select, text
 
-from app.deployment import deployed
+from app.deployment import deployed, secret
 from app.integrations.database.session import Database, database_url
 from app.modules.identity.models import DemoAccount, User
 
@@ -38,11 +38,17 @@ async def bootstrap(email, role, demo):
 
 
 if __name__ == "__main__":
+    from os import environ
+
     from pydantic import EmailStr, TypeAdapter
     parser = argparse.ArgumentParser()
     parser.add_argument("--email", required=True)
     parser.add_argument("--role", choices=["Customer", "Support_Staff", "System_Admin"], required=True)
     parser.add_argument("--demo-account", action="store_true")
     args = parser.parse_args()
+    if environ.get("DATABASE_HOST") and secret("MIGRATION_DB_PASSWORD"):
+        environ["DATABASE_USER"] = "securefin_migration"
+        environ.pop("DATABASE_PASSWORD_FILE", None)
+        environ["DATABASE_PASSWORD"] = secret("MIGRATION_DB_PASSWORD")
     address = str(TypeAdapter(EmailStr).validate_python(args.email)).lower()
     asyncio.run(bootstrap(address, args.role, args.demo_account))

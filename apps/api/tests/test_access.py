@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from os import environ
 from secrets import token_hex
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pyotp
 import pytest
@@ -11,11 +11,13 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from app.integrations.database.session import Database, postgres_url
+from app.integrations.redis.sessions import SessionUnavailable
 from app.main import app, lifespan
 from app.modules.email_verification.challenges import STEP_UP
 from app.modules.identity.models import (
     AuditOutbox,
     DemoAccount,
+    EmailChallenge,
     MfaCredential,
     MfaRecoveryCode,
     SecurityEvent,
@@ -103,6 +105,38 @@ def test_role_ownership_step_up_and_admin_audit(monkeypatch):
                 return response
 
             a, b, s, admin_token = [await sign(user) for user in (alice, bob, staff, admin)]
+            app.state.google = object()
+            original_contains = sessions.store.contains
+            for path, action, value in (
+                ("/me/change-password", "change_password", "changed outage fixture passphrase"),
+                ("/me/google/link/start", "google_link", None),
+                ("/me/google/unlink", "google_unlink", None),
+                ("/me/recovery-codes/regenerate", "regenerate_recovery_codes", None),
+            ):
+                outage_proof = await fresh_proof(bob, bob, action, value, headers=b)
+                calls = 0
+
+                async def fail_after_current_user(*args):
+                    nonlocal calls
+                    calls += 1
+                    if calls > 1:
+                        raise SessionUnavailable
+                    return await original_contains(*args)
+
+                payload = outage_proof | ({"password": value} if value else {})
+                with monkeypatch.context() as scoped:
+                    scoped.setattr(sessions.store, "contains", fail_after_current_user)
+                    failed = await client.post("/v1" + path, headers=b, json=payload)
+                assert calls == 2 and failed.status_code == 503, failed.text
+                assert failed.json()["error"]["request_id"] == failed.headers["x-request-id"]
+                assert failed.headers["cache-control"] == "no-store"
+                async with auth.database.transaction() as session:
+                    challenge = await session.get(EmailChallenge, UUID(outage_proof["challenge_id"]))
+                    assert challenge.consumed_at is None
+                    assert (await session.get(User, bob.id)).password_hash == encoded
+                    assert await session.scalar(select(SecurityEvent.event_id).where(
+                        SecurityEvent.request_id == UUID(failed.headers["x-request-id"]))) is None
+            app.state.google = None
             async with auth.database.transaction() as session:
                 session.add(MfaRecoveryCode(user_id=bob.id, code_hash="0" * 64))
             recovery_proof = await fresh_proof(bob, bob, "regenerate_recovery_codes", None, headers=b)

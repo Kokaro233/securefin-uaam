@@ -69,7 +69,7 @@ async def limit(auth, request, action, email):
 
 def queue_mail(auth, tasks, request, email, result, purpose):
     if result:
-        tasks.add_task(deliver_one, auth)
+        tasks.add_task(deliver_one, auth, email)
 
 
 @router.post("/register", status_code=202)

@@ -46,7 +46,7 @@ class EmailJsMailer:
                 "user_id": self.public_key, "accessToken": self.private_key,
                 "template_params": {
                     "email": address, "time": expires_at.strftime("%Y-%m-%d %H:%M:%S UTC"),
-                    ("passcode" if purpose == EMAIL_OTP else "reset_token"): secret,
+                    "passcode": secret,
                 },
             }
             response = await self.client.post(URL, json=payload)

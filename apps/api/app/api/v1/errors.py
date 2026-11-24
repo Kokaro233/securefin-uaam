@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 
 from app.api.v1.schemas import ApiError, ErrorResponse
 from app.deployment import ingress_required, secret, source_ip
+from app.integrations.redis.sessions import SessionUnavailable
 from app.modules.audit.service import record
 from app.modules.security.body import JsonBody
 
@@ -97,6 +98,11 @@ def install_errors(app: FastAPI):
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError):
         log.error("Database unavailable for request %s (%s)", request.state.request_id, type(exc).__name__)
+        return error_response(request, 503)
+
+    @app.exception_handler(SessionUnavailable)
+    async def session_unavailable(request: Request, exc: SessionUnavailable):
+        log.warning("Session storage unavailable for request %s", request.state.request_id)
         return error_response(request, 503)
 
     @app.exception_handler(RequestValidationError)

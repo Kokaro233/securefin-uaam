@@ -120,7 +120,12 @@ async def lifespan(app: FastAPI):
             not app.state.sessions or not all(app.state.auth.mailer.ready(purpose) for purpose in (EMAIL_OTP, RESET))
         ):
             raise RuntimeError("Deployment requires authentication, MFA, sessions and email configuration")
-        if environ.get("GOOGLE_CLIENT_ID"):
+        google_enabled = environ.get("GOOGLE_OIDC_ENABLED", "false")
+        if google_enabled not in ("true", "false"):
+            raise RuntimeError("GOOGLE_OIDC_ENABLED must be true or false")
+        if google_enabled == "true":
+            if not environ.get("GOOGLE_CLIENT_ID"):
+                raise RuntimeError("Configure the Google client ID before enabling OIDC")
             if not secret("GOOGLE_CLIENT_SECRET") or not environ.get("GOOGLE_REDIRECT_URI"):
                 raise RuntimeError("Configure all Google OIDC settings")
             app.state.google = Google(environ["GOOGLE_CLIENT_ID"], secret("GOOGLE_CLIENT_SECRET"),
@@ -156,6 +161,7 @@ async def ready():
             await db.execute(select(EmailChallenge.binding).limit(0))
             await db.execute(select(SecurityEvent.subject_id).limit(0))
             await db.execute(select(MailJob.ciphertext).limit(0))
+            await db.execute(select(MailJob.lease_id).limit(0))
             await db.execute(select(AuditOutbox.retention_mode).limit(0))
             await db.execute(select(MfaRecoveryCode.key_version).limit(0))
         await app.state.redis.ping()
