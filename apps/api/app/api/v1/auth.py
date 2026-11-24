@@ -59,17 +59,14 @@ async def limit(auth, request, action, email):
 
 def queue_mail(auth, tasks, request, email, result, purpose):
     if result:
-        _, secret = result
-        subject, body = (
-            ("Verify your SecureFin email", f"Your SecureFin verification code is {secret}.")
-            if purpose == EMAIL_OTP
-            else ("Reset your SecureFin password", f"Your SecureFin password reset token is {secret}.")
-        )
-        tasks.add_task(auth.mailer.deliver, email, subject, body, request.state.request_id)
+        expires_at, secret = result
+        tasks.add_task(auth.mailer.deliver, email, purpose, secret, expires_at, request.state.request_id)
 
 
 @router.post("/register", status_code=202)
 async def register(form: RegisterRequest, request: Request, tasks: BackgroundTasks, auth: Auth) -> Result[Status]:
+    if not auth.mailer.ready(EMAIL_OTP):
+        raise HTTPException(503)
     await limit(auth, request, "register", form.email)
     result = await auth.register(form.email, form.full_name, form.password.get_secret_value())
     queue_mail(auth, tasks, request, form.email, result, EMAIL_OTP)
@@ -78,6 +75,8 @@ async def register(form: RegisterRequest, request: Request, tasks: BackgroundTas
 
 @router.post("/email-otp/send", status_code=202)
 async def send_otp(form: EmailRequest, request: Request, tasks: BackgroundTasks, auth: Auth) -> Result[Status]:
+    if not auth.mailer.ready(EMAIL_OTP):
+        raise HTTPException(503)
     await limit(auth, request, "otp-send", form.email)
     result = await auth.request_email(form.email, EMAIL_OTP)
     queue_mail(auth, tasks, request, form.email, result, EMAIL_OTP)
@@ -104,6 +103,8 @@ async def login(form: IdentityRequest, request: Request, auth: Auth) -> Result[S
 
 @router.post("/password-reset/request", status_code=202)
 async def request_reset(form: EmailRequest, request: Request, tasks: BackgroundTasks, auth: Auth) -> Result[Status]:
+    if not auth.mailer.ready(RESET):
+        raise HTTPException(503)
     await limit(auth, request, "reset-send", form.email)
     result = await auth.request_email(form.email, RESET)
     queue_mail(auth, tasks, request, form.email, result, RESET)

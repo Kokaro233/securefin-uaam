@@ -14,7 +14,7 @@ MFA_ENROLL = "MFA_ENROLL"
 MFA_VERIFIED = "MFA_VERIFIED"
 MFA_PURPOSES = (MFA_LOGIN, MFA_ENROLL, MFA_VERIFIED)
 COOLDOWN = timedelta(seconds=60)
-LIFETIME = {EMAIL_OTP: 600, RESET: 900, MFA_LOGIN: 300, MFA_ENROLL: 300, MFA_VERIFIED: 60}
+LIFETIME = {EMAIL_OTP: 300, RESET: 900, MFA_LOGIN: 300, MFA_ENROLL: 300, MFA_VERIFIED: 60}
 
 
 class Challenges:
@@ -32,9 +32,9 @@ class Challenges:
             EmailChallenge.consumed_at.is_(None),
         ).values(consumed_at=now))
 
-    async def issue(self, session, user, purpose, *, cooldown=False):
+    async def issue(self, session, user, purpose, *, cooldown=False, now=None):
         # I rely on the callers locking the user row before they issue or consume a challenge.
-        now = datetime.now(UTC)
+        now = now or datetime.now(UTC)
         previous = await session.scalar(select(EmailChallenge).where(
             EmailChallenge.user_id == user.id, EmailChallenge.purpose == purpose,
         ).order_by(EmailChallenge.created_at.desc()).limit(1))
@@ -68,6 +68,8 @@ class Challenges:
             query = query.where(EmailChallenge.challenge_id == challenge_id)
         challenge = await session.scalar(query.order_by(EmailChallenge.created_at.desc()).limit(1))
         if not challenge or challenge.expires_at <= now or challenge.attempts >= 5:
+            return False
+        if purpose == EMAIL_OTP and challenge.created_at + timedelta(seconds=LIFETIME[EMAIL_OTP]) <= now:
             return False
         expected = self.digest(user, challenge.challenge_id, purpose, secret)
         if not hmac.compare_digest(expected, challenge.otp_hmac):
