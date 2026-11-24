@@ -1,5 +1,6 @@
 import json
 from asyncio import to_thread
+from base64 import b64decode
 from contextlib import asynccontextmanager
 from os import environ
 from ssl import TLSVersion
@@ -20,11 +21,11 @@ from app.api.v1.mfa import router as mfa_router
 from app.api.v1.security import router as security_router
 from app.api.v1.sessions import router as session_router
 from app.api.v1.staff import router as staff_router
-from app.deployment import cloud
+from app.deployment import deployed, secret
+from app.integrations.crypto.signing import LocalSigning, PersistentSigning
+from app.integrations.crypto.totp import LocalTotpCipher
 from app.integrations.database.session import Database, database_url
 from app.integrations.emailjs.mailer import EmailJsMailer
-from app.integrations.kms.signing import KmsSigning, LocalSigning
-from app.integrations.kms.totp import KmsTotpCipher, LocalTotpCipher
 from app.integrations.redis.sessions import SessionStore
 from app.modules.authentication.limits import RateLimit
 from app.modules.authentication.service import Authentication
@@ -35,31 +36,32 @@ from app.modules.sessions.service import Sessions
 from app.modules.sessions.tokens import KEY_ID, Tokens
 
 
-def mfa_cipher(region):
+def mfa_key():
     backend = environ.get("MFA_SECRET_BACKEND")
     if backend in (None, ""):
         return None
-    if backend == "kms":
-        return KmsTotpCipher(environ["MFA_KMS_KEY_ARN"], region)
-    if backend == "local" and environ.get("APP_ENV") in ("local", "test"):
-        return LocalTotpCipher(bytes.fromhex(environ["MFA_LOCAL_KEY"]))
+    if backend == "local":
+        value = secret("MFA_LOCAL_KEY")
+        if value:
+            return bytes.fromhex(value)
     raise RuntimeError("Invalid MFA secret backend for this environment")
 
 
-async def session_tokens(region):
+async def session_tokens():
     backend = environ.get("SESSION_SIGNING_BACKEND")
     if not backend:
         return None
     kid = environ["SESSION_ACTIVE_KID"]
     if not KEY_ID.fullmatch(kid):
         raise ValueError("Invalid session signing key ID")
-    if backend == "kms":
-        keys = json.loads(environ["SESSION_KMS_KEYS"])
-        if not isinstance(keys, dict) or kid not in keys or not all(KEY_ID.fullmatch(name) for name in keys):
-            raise ValueError("Configure a map of trusted session signing keys containing the active ID")
-        signer = KmsSigning(kid, keys, region)
-        await to_thread(signer.load)
-    elif backend == "local" and environ.get("APP_ENV") in ("local", "test"):
+    if backend == "persistent":
+        pem = secret("SESSION_PRIVATE_KEY")
+        encoded = environ.get("SESSION_PRIVATE_KEY_B64")
+        if bool(pem) == bool(encoded):
+            raise ValueError("Configure exactly one private session key source")
+        keys = json.loads(environ.get("SESSION_RETIRED_PUBLIC_KEYS") or "{}")
+        signer = await to_thread(PersistentSigning, kid, pem.encode() if pem else b64decode(encoded, validate=True), keys)
+    elif backend == "local" and not deployed():
         signer = await to_thread(LocalSigning, kid)
     else:
         raise RuntimeError("Invalid session signing backend for this environment")
@@ -77,40 +79,45 @@ async def lifespan(app: FastAPI):
     redis = None
     client = None
     try:
-        token_key = environ.get("AUTH_TOKEN_KEY")
+        token_key = secret("AUTH_TOKEN_KEY")
         if token_key:
             key = bytes.fromhex(token_key)
             if len(key) < 32 or not app.state.database:
                 raise RuntimeError("Authentication requires a database and at least 32 bytes of key material")
-            region = environ.get("AWS_REGION", "")
-            if cloud():
+            if environ.get("REDIS_HOST"):
+                password = secret("REDIS_PASSWORD")
+                if not password:
+                    raise RuntimeError("A private Redis host requires a password")
                 redis = Redis(
-                    host=environ["REDIS_HOST"], password=environ["REDIS_AUTH_TOKEN"], ssl=True,
-                    ssl_check_hostname=True, ssl_min_version=TLSVersion.TLSv1_2,
+                    host=environ["REDIS_HOST"], password=password, ssl=deployed(),
+                    **({"ssl_check_hostname": True, "ssl_min_version": TLSVersion.TLSv1_2,
+                        "ssl_ca_certs": environ.get("REDIS_CA_FILE")} if deployed() else {}),
                     socket_connect_timeout=2, socket_timeout=2,
                 )
             else:
+                if deployed():
+                    raise RuntimeError("Configure the private Redis host and verified TLS")
                 redis = Redis.from_url(environ["REDIS_URL"], socket_connect_timeout=2, socket_timeout=2)
             app.state.redis = redis
-            client = httpx.AsyncClient(timeout=6, follow_redirects=False, trust_env=not cloud())
+            client = httpx.AsyncClient(timeout=6, follow_redirects=False, trust_env=False)
             app.state.auth = Authentication(
                 app.state.database, RateLimit(redis, key), EmailJsMailer(redis, client), key,
             )
-            cipher = mfa_cipher(region)
-            if cipher is not None:
-                recovery_key = bytes.fromhex(environ["MFA_RECOVERY_KEY"])
-                if len(recovery_key) != 32 or recovery_key == key:
-                    raise RuntimeError("MFA recovery requires its own 32-byte key")
-                app.state.mfa = Mfa(app.state.auth, cipher, recovery_key)
-                tokens = await session_tokens(region)
+            totp_key = mfa_key()
+            if totp_key is not None:
+                recovery_key = bytes.fromhex(secret("MFA_RECOVERY_KEY") or "")
+                if len(recovery_key) != 32 or len({key, totp_key, recovery_key}) != 3:
+                    raise RuntimeError("Authentication, TOTP and recovery require separate keys")
+                app.state.mfa = Mfa(app.state.auth, LocalTotpCipher(totp_key), recovery_key)
+                tokens = await session_tokens()
                 if tokens is not None:
                     app.state.sessions = Sessions(app.state.mfa, tokens, SessionStore(redis))
         if environ.get("SESSION_SIGNING_BACKEND") and app.state.sessions is None:
             raise RuntimeError("Session signing requires configured authentication and MFA")
-        if cloud() and (
+        if deployed() and (
             not app.state.sessions or not all(app.state.auth.mailer.ready(purpose) for purpose in (EMAIL_OTP, RESET))
         ):
-            raise RuntimeError("Cloud deployment requires authentication, MFA, sessions and email configuration")
+            raise RuntimeError("Deployment requires authentication, MFA, sessions and email configuration")
         yield
     finally:
         if client is not None:
@@ -121,8 +128,8 @@ async def lifespan(app: FastAPI):
             await app.state.database.close()
 
 
-app = FastAPI(lifespan=lifespan, docs_url=None if cloud() else "/docs",
-              redoc_url=None if cloud() else "/redoc", openapi_url=None if cloud() else "/openapi.json")
+app = FastAPI(lifespan=lifespan, docs_url=None if deployed() else "/docs",
+              redoc_url=None if deployed() else "/redoc", openapi_url=None if deployed() else "/openapi.json")
 install_errors(app)
 v1 = APIRouter(prefix="/v1")
 

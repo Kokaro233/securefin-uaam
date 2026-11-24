@@ -139,3 +139,13 @@ class AuditOutbox(Base):
     version_id: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None]
     retain_until: Mapped[datetime | None]
+
+
+class ArchivedEvent(Base):
+    __tablename__ = "events"
+    __table_args__: ClassVar = {"schema": "audit_archive"}
+
+    event_id: Mapped[UUID] = mapped_column(primary_key=True)
+    payload: Mapped[str] = mapped_column(Text)
+    checksum: Mapped[str] = mapped_column(String(64))
+    stored_at: Mapped[datetime] = mapped_column(server_default=func.now())

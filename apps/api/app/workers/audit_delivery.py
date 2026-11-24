@@ -1,18 +1,15 @@
 import asyncio
 import logging
-from contextlib import closing
 from datetime import timedelta
-from os import environ
 from time import monotonic
 from typing import NamedTuple
 from uuid import UUID, uuid4
 
-from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.integrations.database.session import Database, database_url
-from app.integrations.storage.audit import Archive, ArchiveUnverified
+from app.integrations.storage.postgres_audit import Archive, ArchiveUnverified
 from app.modules.audit.service import digest, legacy_payload
 from app.modules.identity.models import AuditOutbox, SecurityEvent
 
@@ -61,15 +58,15 @@ async def deliver(database, archive, job):
     try:
         if digest(job.payload) != job.payload_hash:
             raise ArchiveUnverified
-        receipt = await asyncio.to_thread(archive.write, job.event_id, job.payload, job.payload_hash)
-    except (ArchiveUnverified, BotoCoreError, ClientError) as exc:
+        stored_at = await archive.write(job.event_id, job.payload, job.payload_hash)
+    except (ArchiveUnverified, SQLAlchemyError) as exc:
         delay = timedelta(seconds=min(3600, 5 * 2 ** min(job.attempts - 1, 10)))
         log.warning("Audit delivery failed for event %s, attempt %s (%s)",
                     job.event_id, job.attempts, type(exc).__name__)
         await finish(database, job, delivery_state="FAILED", next_attempt_at=func.now() + delay)
     else:
-        await finish(database, job, delivery_state="DELIVERED", archived_at=func.now(),
-                     etag=receipt.etag, version_id=receipt.version_id, retain_until=receipt.retain_until)
+        await finish(database, job, delivery_state="DELIVERED", archived_at=stored_at,
+                     etag=job.payload_hash, version_id=f"pg:{job.event_id}", retain_until=None)
 
 
 async def check_backlog(database):
@@ -101,23 +98,20 @@ async def run(database, archive):
 
 
 async def main():
-    archive = Archive(environ["AUDIT_S3_BUCKET"], environ["AUDIT_S3_OWNER"], environ["AWS_REGION"])
-    with closing(archive.s3):
-        await asyncio.to_thread(archive.check_bucket)
-        url = database_url("AUDIT_DATABASE_URL")
-        if not url:
-            raise ValueError("Configure the audit database URL")
-        database = Database(url)
-        try:
-            await run(database, archive)
-        finally:
-            await database.close()
+    url = database_url("AUDIT_DATABASE_URL")
+    if not url:
+        raise ValueError("Configure the audit database URL")
+    database = Database(url)
+    try:
+        await run(database, Archive(database))
+    finally:
+        await database.close()
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
         asyncio.run(main())
-    except (ArchiveUnverified, BotoCoreError, ClientError, KeyError, ValueError) as exc:
+    except (KeyError, OSError, ValueError) as exc:
         log.error("Audit worker could not start (%s)", type(exc).__name__)
         raise SystemExit(1) from None
