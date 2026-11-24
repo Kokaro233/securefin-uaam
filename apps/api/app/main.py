@@ -3,6 +3,7 @@ from asyncio import to_thread
 from contextlib import asynccontextmanager
 from os import environ
 
+import httpx
 from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
 
@@ -15,10 +16,10 @@ from app.api.v1.security import router as security_router
 from app.api.v1.sessions import router as session_router
 from app.api.v1.staff import router as staff_router
 from app.integrations.database.session import Database
+from app.integrations.emailjs.mailer import EmailJsMailer
 from app.integrations.kms.signing import KmsSigning, LocalSigning
 from app.integrations.kms.totp import KmsTotpCipher, LocalTotpCipher
 from app.integrations.redis.sessions import SessionStore
-from app.integrations.ses.mailer import SesMailer
 from app.modules.authentication.limits import RateLimit
 from app.modules.authentication.service import Authentication
 from app.modules.mfa.service import Mfa
@@ -65,18 +66,18 @@ async def lifespan(app: FastAPI):
     app.state.mfa = None
     app.state.sessions = None
     redis = None
+    client = None
     try:
         token_key = environ.get("AUTH_TOKEN_KEY")
         if token_key:
             key = bytes.fromhex(token_key)
             if len(key) < 32 or not app.state.database:
                 raise RuntimeError("Authentication requires a database and at least 32 bytes of key material")
-            sender, region = environ["SES_FROM_EMAIL"], environ["AWS_REGION"]
-            if not sender or not region:
-                raise RuntimeError("Authentication requires an SES sender and region")
+            region = environ.get("AWS_REGION", "")
             redis = Redis.from_url(environ["REDIS_URL"], socket_connect_timeout=2, socket_timeout=2)
+            client = httpx.AsyncClient(timeout=6, follow_redirects=False)
             app.state.auth = Authentication(
-                app.state.database, RateLimit(redis, key), SesMailer(sender, region), key,
+                app.state.database, RateLimit(redis, key), EmailJsMailer(redis, client), key,
             )
             cipher = mfa_cipher(region)
             if cipher is not None:
@@ -91,6 +92,8 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("Session signing requires configured authentication and MFA")
         yield
     finally:
+        if client is not None:
+            await client.aclose()
         if redis is not None:
             await redis.aclose()
         if app.state.database is not None:

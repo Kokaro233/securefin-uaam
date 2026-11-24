@@ -18,8 +18,11 @@ class Inbox:
     def __init__(self, *_):
         self.messages = []
 
-    async def deliver(self, address, subject, body, request_id):
-        self.messages.append((address, body.rstrip(".").rsplit(" ", 1)[-1]))
+    def ready(self, purpose):
+        return True
+
+    async def deliver(self, address, purpose, secret, expires_at, request_id):
+        self.messages.append((address, secret))
 
 
 def test_authentication_lifecycle(monkeypatch, caplog):
@@ -31,7 +34,7 @@ def test_authentication_lifecycle(monkeypatch, caplog):
     assert parsed.host == "127.0.0.1" and parsed.database == "securefin_m1_test"
     assert redis_url.startswith("redis://127.0.0.1:")
     inbox = Inbox()
-    monkeypatch.setattr("app.main.SesMailer", lambda *_: inbox)
+    monkeypatch.setattr("app.main.EmailJsMailer", lambda *_: inbox)
     for key, value in {
         "DATABASE_URL": db_url, "REDIS_URL": redis_url, "AUTH_TOKEN_KEY": token_hex(32),
         "SES_FROM_EMAIL": "sender@example.org", "AWS_REGION": "us-east-1",

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 
 from anyio import CapacityLimiter
@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.modules.email_verification.challenges import (
     EMAIL_OTP,
+    LIFETIME,
     MFA_ENROLL,
     MFA_LOGIN,
     MFA_PURPOSES,
@@ -41,6 +42,13 @@ class Authentication:
     async def locked_user(self, session, email):
         return await session.scalar(select(User).where(User.email_normalized == email).with_for_update())
 
+    async def email_challenge(self, session, user, purpose, *, cooldown=False):
+        now = datetime.now(UTC)
+        issued = await self.challenges.issue(session, user, purpose, cooldown=cooldown, now=now)
+        if issued:
+            return now + timedelta(seconds=LIFETIME[purpose]), issued[1]
+        return None
+
     async def register(self, email, full_name, password):
         encoded = await run_sync(self.hasher.hash, password, limiter=self.slots)
         async with self.database.transaction() as session:
@@ -48,7 +56,7 @@ class Authentication:
                 email_normalized=email, full_name=full_name, password_hash=encoded,
             ).on_conflict_do_nothing(index_elements=[User.email_normalized]).returning(User))
             if user is not None:
-                return await self.challenges.issue(session, user, EMAIL_OTP)
+                return await self.email_challenge(session, user, EMAIL_OTP)
         return None
 
     async def request_email(self, email, purpose):
@@ -56,7 +64,7 @@ class Authentication:
             user = await self.locked_user(session, email)
             allowed = (PENDING,) if purpose == EMAIL_OTP else VERIFIED
             if user and user.status in allowed and user.email_verified == (purpose == RESET):
-                return await self.challenges.issue(session, user, purpose, cooldown=True)
+                return await self.email_challenge(session, user, purpose, cooldown=True)
         return None
 
     async def verify_email(self, email, code):
