@@ -21,6 +21,7 @@ ROLES = {
     "securefin_migration": "MIGRATION_DB_PASSWORD",
     "securefin_runtime": "API_DB_PASSWORD",
     "securefin_audit_worker": "AUDIT_DB_PASSWORD",
+    "securefin_maintenance": "MAINTENANCE_DB_PASSWORD",
 }
 
 
@@ -58,10 +59,10 @@ async def setup():
             await db.execute("""
                 REVOKE CONNECT, TEMPORARY ON DATABASE securefin FROM PUBLIC;
                 REVOKE ALL ON SCHEMA public FROM PUBLIC;
-                GRANT CONNECT ON DATABASE securefin TO securefin_migration, securefin_runtime, securefin_audit_worker;
+                GRANT CONNECT ON DATABASE securefin TO securefin_migration, securefin_runtime, securefin_audit_worker, securefin_maintenance;
                 GRANT CREATE ON DATABASE securefin TO securefin_migration;
                 GRANT USAGE, CREATE ON SCHEMA public TO securefin_migration;
-                GRANT USAGE ON SCHEMA public TO securefin_runtime, securefin_audit_worker;
+                GRANT USAGE ON SCHEMA public TO securefin_runtime, securefin_audit_worker, securefin_maintenance;
             """)
         environ["DATABASE_USER"] = "securefin_migration"
         environ.pop("DATABASE_PASSWORD_FILE", None)

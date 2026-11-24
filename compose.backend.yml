@@ -73,6 +73,7 @@ services:
       API_DB_PASSWORD: ${API_DB_PASSWORD:?Run prepare_local.py}
       AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Run prepare_local.py}
       MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?Run prepare_local.py}
+      MAINTENANCE_DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:?Run prepare_local.py}
       DB_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?Run prepare_local.py}
     depends_on:
       database: {condition: service_healthy}
@@ -103,6 +104,7 @@ services:
       cache: {condition: service_healthy}
   mail:
     <<: *app
+    profiles: [mail]
     command: [python, -m, app.workers.mail_delivery]
     healthcheck:
       test: [CMD, python, -m, app.workers.health, mail]
@@ -141,6 +143,21 @@ services:
       DATABASE_USER: securefin_audit_worker
       DATABASE_PASSWORD: ${AUDIT_DB_PASSWORD:?Run prepare_local.py}
     networks: [data]
+    depends_on:
+      migration: {condition: service_completed_successfully}
+  maintenance:
+    <<: *app
+    profiles: [maintenance]
+    restart: "no"
+    command: [python, -m, app.workers.cleanup]
+    networks: [data]
+    environment:
+      APP_ENV: local
+      DATABASE_HOST: database
+      DATABASE_NAME: securefin
+      DATABASE_TLS: disable
+      DATABASE_USER: securefin_maintenance
+      DATABASE_PASSWORD: ${MAINTENANCE_DB_PASSWORD:?Run prepare_local.py}
     depends_on:
       migration: {condition: service_completed_successfully}
 networks:

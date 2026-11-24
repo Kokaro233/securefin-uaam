@@ -74,10 +74,15 @@ def verify():
         verified = archive.store(event_id, payload, checksum)
         if verified.version_id != receipt.version_id or verified.retain_until < extended_until:
             raise RuntimeError("Locked version changed after rejection checks")
+        versions = archive.client.list_object_versions(Bucket=archive.bucket, Prefix=key).get("Versions", [])
+        version_ids = [item["VersionId"] for item in versions if item["Key"] == key]
+        if verified.version_id not in version_ids:
+            raise RuntimeError("Verified version missing from object version reconciliation")
         print(json.dumps({"event_id": str(event_id), "version_id": verified.version_id,
                           "sha256": checksum, "retention_mode": receipt.mode,
                           "retain_until": verified.retain_until.isoformat(),
                           "unlocked_delete_succeeded": True, "retention_extension_succeeded": True,
+                          "observed_version_ids": version_ids, "delivery_semantics": "at-least-once",
                           "denied": denied, "timestamp": datetime.now(UTC).isoformat()}))
     finally:
         archive.close()

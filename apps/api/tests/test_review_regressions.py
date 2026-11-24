@@ -346,3 +346,53 @@ def test_password_changed_during_verification_cannot_finish_login(monkeypatch):
             await database.close()
 
     asyncio.run(check())
+
+
+def test_expired_audit_lease_cannot_upload_or_acknowledge():
+    url = environ.get('AUDIT_TEST_DATABASE_URL')
+    runtime_url = environ.get('M1_TEST_DATABASE_URL')
+    if not url or not runtime_url:
+        pytest.skip('Run the isolated backend fixture')
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.modules.identity.models import SecurityEvent
+    from app.workers.audit_delivery import finish
+
+    async def check():
+        runtime, worker = Database(runtime_url), Database(url)
+        try:
+            while (old := await claim(worker)) is not None:
+                await deliver(worker, Archive(worker), old)
+            request_id = uuid4()
+            async with runtime.transaction() as db:
+                await record(db, request_id, 'LEASE_EXPIRY_FIXTURE')
+            first = await claim(worker)
+            assert first is not None
+            async with worker.transaction() as db:
+                await db.execute(update(AuditOutbox).where(AuditOutbox.id == first.id)
+                                 .values(next_attempt_at=datetime.now(UTC) - timedelta(seconds=1)))
+
+            class NoUpload:
+                async def write(self, *_):
+                    pytest.fail('Expired worker attempted storage write')
+
+            await deliver(worker, NoUpload(), first)
+            await finish(worker, first, delivery_state='DELIVERED')
+            async with worker.transaction() as db:
+                pending = await db.get(AuditOutbox, first.id)
+                assert pending.delivery_state == 'PENDING' and pending.archived_at is None
+            second = await claim(worker)
+            assert second.lease_id != first.lease_id
+            await finish(worker, first, delivery_state='DELIVERED')
+            await deliver(worker, Archive(worker), second)
+            async with worker.transaction() as db:
+                saved = await db.get(AuditOutbox, first.id)
+                assert saved.delivery_state == 'DELIVERED'
+                assert await db.scalar(select(SecurityEvent.request_id).where(SecurityEvent.event_id == saved.event_id)) == request_id
+        finally:
+            await runtime.close()
+            await worker.close()
+
+    asyncio.run(check())

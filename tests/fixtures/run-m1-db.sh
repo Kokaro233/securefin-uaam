@@ -12,6 +12,7 @@ admin_password=$(openssl rand -hex 24)
 migration_password=$(openssl rand -hex 24)
 runtime_password=$(openssl rand -hex 24)
 audit_password=$(openssl rand -hex 24)
+maintenance_password=$(openssl rand -hex 24)
 export APP_ENV=test
 docker_cmd=(docker)
 if [[ -n ${M1_DOCKER_CONTEXT:-} ]]; then
@@ -40,6 +41,8 @@ done
 export MIGRATION_DATABASE_URL="postgresql+asyncpg://securefin_migration:$migration_password@127.0.0.1:$port/$db"
 export M1_TEST_DATABASE_URL="postgresql+asyncpg://securefin_runtime:$runtime_password@127.0.0.1:$port/$db"
 export M2_TEST_REDIS_URL="redis://127.0.0.1:$redis_port/0"
+export MAINTENANCE_DATABASE_URL="postgresql+asyncpg://securefin_maintenance:$maintenance_password@127.0.0.1:$port/$db"
+"${docker_cmd[@]}" exec "$pg" psql -X -U postgres -d "$db" -c "ALTER ROLE securefin_maintenance PASSWORD '$maintenance_password';" >/dev/null
 cd apps/api
 "$root/.venv/bin/alembic" upgrade head
 "${docker_cmd[@]}" exec -i "$pg" psql -X -U postgres -d "$db" < "$root/infra/local/audit-role.sql"
