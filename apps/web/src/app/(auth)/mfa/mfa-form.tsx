@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
+import { useTourAnchor, useTourScene } from "../../cipher/cipher";
+import { mfa } from "../../cipher/dialogues";
 
 type Pending = { challenge_id: string; ticket: string; purpose: "MFA_ENROLL" | "MFA_LOGIN" };
 type Proof = { status: "MFA_VERIFIED"; challenge_id: string; ticket: string };
@@ -23,6 +25,9 @@ export function MfaForm({ pending, send, onVerified, onEnrolled }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const enrollment = pending.purpose === "MFA_ENROLL";
+  const codeAnchor = useTourAnchor<HTMLInputElement>("mfa.code");
+  const submitAnchor = useTourAnchor<HTMLButtonElement>("mfa.submit");
+  useTourScene(!enrollment && !recovery ? mfa : undefined);
   const body = { challenge_id: pending.challenge_id, ticket: pending.ticket };
 
   async function start() {
@@ -89,12 +94,12 @@ export function MfaForm({ pending, send, onVerified, onEnrolled }: {
           <form onSubmit={submit}>
             <label>
               {recovery ? "Recovery code" : "Six-digit code"}
-              <input required value={code} disabled={busy} autoCapitalize="none" spellCheck={false}
+              <input ref={codeAnchor} required value={code} disabled={busy} autoCapitalize="none" spellCheck={false}
                 inputMode={recovery ? "text" : "numeric"} autoComplete={recovery ? "off" : "one-time-code"}
                 maxLength={recovery ? 35 : 6} pattern={recovery ? "[0-9a-fA-F]{8}(?:\\x2d[0-9a-fA-F]{8}){3}" : "[0-9]{6}"}
                 onChange={(event) => setCode(event.target.value)} />
             </label>
-            <button type="submit" disabled={busy}>Verify</button>
+            <button ref={submitAnchor} type="submit" disabled={busy}>Verify securely</button>
           </form>
           {!enrollment && (
             <button type="button" disabled={busy} onClick={() => { setRecovery(!recovery); setCode(""); setError(""); }}>

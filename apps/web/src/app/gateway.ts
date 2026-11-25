@@ -45,14 +45,26 @@ export async function readJson(request: Request, limit = 4096): Promise<unknown>
 export async function gateway(path: string, init: RequestInit = {}) {
   const origin = trustedOrigin(process.env.SECUREFIN_API_ORIGIN);
   if (!origin) throw new Error("SecureFin API origin is unavailable");
-  return fetch(origin + path, { ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
+  const headers = new Headers(init.headers);
+  headers.delete("x-securefin-service-key");
+  if (process.env.INGRESS_SERVICE_KEY) headers.set("x-securefin-service-key", process.env.INGRESS_SERVICE_KEY);
+  return fetch(origin + path, { ...init, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
+}
+
+export function upstreamError(upstream: Response) {
+  const status = [400, 401, 403, 404, 409, 413, 415, 422, 429].includes(upstream.status) ? upstream.status : 503;
+  const headers: Record<string, string> = { ...noStore };
+  const id = upstream.headers.get("x-request-id"), retry = upstream.headers.get("retry-after");
+  if (id && /^[0-9a-f-]{36}$/i.test(id)) headers["X-Request-ID"] = id;
+  if (retry && /^\d{1,6}$/.test(retry)) headers["Retry-After"] = retry;
+  return NextResponse.json({ error: { status, ...(headers["X-Request-ID"] && { request_id: id }) } }, { status, headers });
 }
 
 export async function forward(path: string, init: RequestInit) {
   try {
     const upstream = await gateway(path, init);
     if (!upstream.ok) {
-      return reject([400, 401, 403, 404, 409, 422, 429].includes(upstream.status) ? upstream.status : 503);
+      return upstreamError(upstream);
     }
     if (upstream.status === 204) return new NextResponse(null, { status: 204, headers: noStore });
     return NextResponse.json(await upstream.json(), { status: upstream.status, headers: noStore });
