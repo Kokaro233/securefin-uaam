@@ -130,3 +130,27 @@ code{font-size:.9em;overflow-wrap:anywhere}
 .auth-form:has(form[data-flow=register])>form{margin-top:2px;gap:24px}
 .auth-form:has(form[data-flow=register]) .auth-signup{margin-top:4px;padding-top:20px;border-top:1px solid #8980a64d}
 @media(max-width:759px){.auth-form:has(form[data-flow=register]){margin-top:0;min-height:0}.registration-steps{gap:8px}.registration-steps li{font-size:10px}}
+
+.auth-main:has([data-auth-view=verification]){justify-content:center;padding:36px 24px 80px}
+.auth-form:has([data-auth-view=verification]){width:min(100%,520px);max-width:520px;min-height:0;margin:0;padding:32px 36px;gap:20px;justify-content:flex-start}
+.auth-form:has([data-auth-view=verification]):before{clip-path:none;background:#827b9e}
+.auth-form:has([data-auth-view=verification]):after{clip-path:none;background:#252943;backdrop-filter:none}
+.auth-form:has([data-auth-view=verification]) h1{font-size:26px;text-align:center;line-height:1.25;letter-spacing:0;margin:0}
+.verification-content>p,.auth-form:has([data-auth-view=verification])>.muted{text-align:center;font-size:14px}
+.verification-content>section{gap:20px}
+.verification-art{align-self:center;object-fit:contain;width:76px;height:76px!important}
+.authenticator-qr{align-self:center;width:210px;max-width:100%;height:auto;background:#fff;padding:10px;border-radius:4px}
+button.text-button{border:0;background:none;color:#d4b4f4;min-height:36px;font-size:13px;font-weight:450;padding:6px;text-decoration:underline;text-underline-offset:4px}
+button.text-button:before,button.text-button:after{display:none}
+.otp-input{position:relative;display:block;width:min(100%,338px);height:48px;align-self:center;margin:4px auto}
+.otp-cells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;height:100%;pointer-events:none}
+.otp-cells>span{display:grid;place-items:center;border:1px solid #8e84af;background:#2c304e;border-radius:4px;font-size:24px;color:#f4f2fa;font-variant-numeric:tabular-nums}
+.otp-cells>span[data-filled=true]{border-color:#c8acef}
+.auth-form input.otp-control{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:.01;caret-color:transparent;letter-spacing:.2em;border:0;background:transparent;padding:0}
+.otp-input:focus-within{outline:2px solid #d3bcfa;outline-offset:4px;border-radius:4px}
+.manual-secret{background:#1d213a;padding:12px;text-align:center;overflow-wrap:anywhere;font-size:13px}
+.recovery-code-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:0;padding:0;list-style:none;max-height:240px;overflow:auto}
+.recovery-code-grid li{background:#1c2039;border:1px solid #655c7c;padding:8px 10px;text-align:center;letter-spacing:.02em;font-size:12px}
+@media(max-width:759px){.auth-main:has([data-auth-view=verification]){padding:24px 20px 140px}.auth-form:has([data-auth-view=verification]){padding:28px 24px}.auth-form:has([data-auth-view=verification]) h1{font-size:24px}}
+
+.qr-wrap{display:flex;justify-content:center}

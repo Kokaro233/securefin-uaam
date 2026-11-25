@@ -28,11 +28,12 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const view = window.visualViewport, vw = view?.width ?? innerWidth, vh = view?.height ?? innerHeight;
   const ox = view?.offsetLeft ?? 0, oy = view?.offsetTop ?? 0;
   const mobile = vw < 760, auth = !!document.querySelector(".auth-layout");
-  const size = mobile ? 128 : auth ? Math.min(440, vw * .32) : 220;
+  const verification = !!document.querySelector("[data-auth-view=verification]");
+  const size = mobile ? 112 : verification ? Math.min(250, vw * .2) : auth ? Math.min(440, vw * .32) : 220;
   const clampX = (x: number, width: number) => Math.max(ox + 16, Math.min(x, ox + vw - width - 16));
   const clampY = (y: number, height: number) => Math.max(oy + 16, Math.min(y, oy + vh - height - 16));
   const controls = [...document.querySelectorAll<HTMLElement>("main input, main button, main select, main a")].filter(visible).map(box);
-  const sprite: Box = { x: auth && !mobile ? clampX(vw * .255 - size / 2, size) : clampX(vw - size - 24, size), y: clampY(auth && !mobile ? vh * .56 - size * .45 : vh - size - 20, size), width: size, height: size * 1199 / 1312 };
+  const sprite: Box = { x: auth && !mobile ? clampX((verification ? vw * .12 : vw * .255) - size / 2, size) : clampX(vw - size - 24, size), y: clampY(auth && !mobile ? vh * .56 - size * .45 : vh - size - 20, size), width: size, height: size * 1199 / 1312 };
   // I move the idle mascot away from buttons and links instead of moving the page.
   const idleCandidates = [sprite, { ...sprite, x: ox + 16 }, { ...sprite, y: oy + 82 }, { ...sprite, x: ox + 16, y: oy + 82 }];
   const idle = idleCandidates.sort((a, b) => controls.reduce((s, r) => s + overlap(a, r) - overlap(b, r), 0))[0];
@@ -76,7 +77,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
   const index = scene?.id === progress.scene ? progress.index : 0;
   const dialogue = scene?.dialogues[index];
   const active = enabled && !!dialogue && !modalOpen && !confirm;
-  const welcome = ["sign-in", "register", "set-password"].includes(scene?.id ?? "") && !enabled && !modalOpen && !confirm;
+  const welcome = (!!scene?.welcome || ["sign-in", "register", "set-password"].includes(scene?.id ?? "")) && !enabled && !modalOpen && !confirm;
   useLayoutEffect(() => {
     let pending = 0;
     function update() {
@@ -105,8 +106,8 @@ export function CipherProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={registry}>{children}{position && createPortal(<>
     {welcome && <section ref={bubble} className="cipher-bubble cipher-welcome" aria-label="Cipher's welcome"
       style={{ left: position.welcome.x, top: position.welcome.y, width: position.welcome.width }}>
-      <header><h2>{scene?.id === "sign-in" ? "Hi, welcome to SecureFin!" : scene?.dialogues[0].title}</h2></header>
-      <p>{scene?.id === "sign-in" ? "I'm Cipher, your security guide. Click me to start the tour and see how SecureFin protects your account." : scene?.dialogues[0].body}</p>
+      <header><h2>{scene?.welcome?.title ?? (scene?.id === "sign-in" ? "Hi, welcome to SecureFin!" : scene?.dialogues[0].title)}</h2></header>
+      <p>{scene?.welcome?.body ?? (scene?.id === "sign-in" ? "I'm Cipher, your security guide. Click me to start the tour and see how SecureFin protects your account." : scene?.dialogues[0].body)}</p>
       <span className="welcome-tail" aria-hidden="true" />
     </section>}
     {active && position.target && position.line && <svg className="cipher-guidance" aria-hidden="true">

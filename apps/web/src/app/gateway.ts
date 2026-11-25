@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-export const noStore = { "Cache-Control": "no-store" };
+export const noStore = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 export const cookieName = "__Host-securefin-session";
 
 export function trustedOrigin(value: string | undefined) {

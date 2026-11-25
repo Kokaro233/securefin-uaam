@@ -3,19 +3,21 @@
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useTourAnchor, useTourScene } from "../../cipher/cipher";
-import { mfa } from "../../cipher/dialogues";
+import { backup, enrollment as enrollmentScene, mfa, recoverySaved } from "../../cipher/dialogues";
+import { OtpInput } from "../../otp-input";
 
-type Pending = { challenge_id: string; ticket: string; purpose: "MFA_ENROLL" | "MFA_LOGIN" };
-type Proof = { status: "MFA_VERIFIED"; challenge_id: string; ticket: string };
+type Pending = { purpose: "MFA_ENROLL" | "MFA_LOGIN" };
+type Proof = { status: "MFA_VERIFIED" };
 type Setup = { secret: string; qr_png_base64: string };
-type Body = { challenge_id: string; ticket: string; code?: string };
+type Body = { code?: string };
 type Send = <T>(path: string, body: Body) => Promise<T>;
 
-export function MfaForm({ pending, send, onVerified, onEnrolled }: {
+export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
   pending: Pending;
   send: Send;
   onVerified: (proof: Proof) => void | Promise<void>;
   onEnrolled: () => void;
+  cancel: () => Promise<void>;
 }) {
   const [setup, setSetup] = useState<Setup>();
   const [showKey, setShowKey] = useState(false);
@@ -27,8 +29,10 @@ export function MfaForm({ pending, send, onVerified, onEnrolled }: {
   const enrollment = pending.purpose === "MFA_ENROLL";
   const codeAnchor = useTourAnchor<HTMLInputElement>("mfa.code");
   const submitAnchor = useTourAnchor<HTMLButtonElement>("mfa.submit");
-  useTourScene(!enrollment && !recovery ? mfa : undefined);
-  const body = { challenge_id: pending.challenge_id, ticket: pending.ticket };
+  const setupAnchor = useTourAnchor<HTMLDivElement>("mfa-setup.qr");
+  const noticeAnchor = useTourAnchor<HTMLParagraphElement>("recovery-codes.notice");
+  useTourScene(codes ? recoverySaved : enrollment ? enrollmentScene : recovery ? backup : mfa);
+  const body = {};
 
   async function start() {
     setBusy(true);
@@ -65,49 +69,54 @@ export function MfaForm({ pending, send, onVerified, onEnrolled }: {
   }
 
   if (codes) return (
-    <section>
+    <section className="stack">
+      <Image className="verification-art" src="/assets/pixel/recovery-codes.png" width={76} height={76} alt="" />
       <h2>Save your recovery codes</h2>
-      <p>Each code works once. Save them somewhere safe before continuing.</p>
-      <ul>{codes.map((value) => <li key={value}><code>{value}</code></li>)}</ul>
-      <button type="button" onClick={() => { setCodes(undefined); onEnrolled(); }}>Done</button>
+      <p ref={noticeAnchor}>Each code works once. Save them somewhere safe.</p>
+      <ul className="recovery-code-grid">{codes.map((value) => <li key={value}><code>{value}</code></li>)}</ul>
+      <button type="button" onClick={() => { setCodes(undefined); onEnrolled(); }}>I&apos;ve saved my codes</button>
     </section>
   );
 
   return (
-    <section>
-      <h2>{enrollment ? "Set up your authenticator" : "Verify your sign-in"}</h2>
+    <section className="stack">
+      <Image className="verification-art" src={enrollment ? "/assets/pixel/authenticator.png" : recovery ? "/assets/pixel/recovery-codes.png" : "/assets/pixel/shield-lock.png"} width={76} height={76} alt="" />
+      <h1>{enrollment ? "Set up your authenticator" : recovery ? "Use a recovery code" : "Verify your identity"}</h1>
       {error && <p role="alert">{error}</p>}
       {enrollment && !setup ? (
-        <button type="button" disabled={busy} onClick={start}>Show setup QR code</button>
+        <div ref={setupAnchor}><button type="button" disabled={busy} onClick={start}>Show setup QR code</button></div>
       ) : (
         <>
           {setup && (
             <>
-              <Image src={`data:image/png;base64,${setup.qr_png_base64}`} unoptimized
-                width={240} height={240} alt="Scan this QR code with your authenticator app." />
-              <button type="button" aria-expanded={showKey} onClick={() => setShowKey(!showKey)}>
+              <div ref={setupAnchor} className="qr-wrap"><Image className="authenticator-qr" src={`data:image/png;base64,${setup.qr_png_base64}`} unoptimized
+                width={240} height={240} alt="Scan this QR code with your authenticator app." /></div>
+              <button className="text-button" type="button" aria-expanded={showKey} onClick={() => setShowKey(!showKey)}>
                 {showKey ? "Hide setup key" : "Enter setup key manually"}
               </button>
-              {showKey && <p><code>{setup.secret}</code></p>}
+              {showKey && <p className="manual-secret"><code>{setup.secret}</code></p>}
             </>
           )}
           <form onSubmit={submit}>
             <label>
               {recovery ? "Recovery code" : "Six-digit code"}
-              <input ref={codeAnchor} required value={code} disabled={busy} autoCapitalize="none" spellCheck={false}
-                inputMode={recovery ? "text" : "numeric"} autoComplete={recovery ? "off" : "one-time-code"}
-                maxLength={recovery ? 35 : 6} pattern={recovery ? "[0-9a-fA-F]{8}(?:\\x2d[0-9a-fA-F]{8}){3}" : "[0-9]{6}"}
-                onChange={(event) => setCode(event.target.value)} />
+              {recovery ? <input ref={codeAnchor} required value={code} disabled={busy} autoCapitalize="none" spellCheck={false}
+                autoComplete="off" maxLength={35} pattern="[0-9a-fA-F]{8}(?:\x2d[0-9a-fA-F]{8}){3}" onChange={(event) => setCode(event.target.value)} />
+                : <OtpInput value={code} change={setCode} disabled={busy} anchor={codeAnchor} />}
             </label>
             <button ref={submitAnchor} type="submit" disabled={busy}>Verify securely</button>
           </form>
           {!enrollment && (
-            <button type="button" disabled={busy} onClick={() => { setRecovery(!recovery); setCode(""); setError(""); }}>
+            <button type="button" className="text-button" disabled={busy} onClick={() => { setRecovery(!recovery); setCode(""); setError(""); }}>
               {recovery ? "Use an authenticator code" : "Use a recovery code"}
             </button>
           )}
         </>
       )}
+      <button type="button" className="text-button" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try { await cancel(); } catch { setError("Couldn’t close this sign-in. Try again."); setBusy(false); }
+      }}>Back to sign in</button>
     </section>
   );
 }
