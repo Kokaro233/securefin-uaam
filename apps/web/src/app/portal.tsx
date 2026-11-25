@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ApiError, api, message } from "./client-api";
 import { Shell } from "./ui";
 
-export type Person = { id: string; email: string; full_name: string; email_verified: boolean };
+export type Person = { id: string; email: string; full_name: string; email_verified: boolean; role: "Customer" | "Support_Staff" | "System_Admin" };
 export type Access = { person: Person; permissions: string[]; kind: "Customer" | "Support" | "Administration" };
 
 export async function loadAccess(): Promise<Access> {
@@ -14,29 +14,35 @@ export async function loadAccess(): Promise<Access> {
     api<Person>("/api/session"), api<{ permissions: string[] }>("/api/portal/me/permissions"),
   ]);
   const p = result.permissions;
-  return { person, permissions: p, kind: p.includes("list_users") ? "Administration" : p.includes("lookup_customers") ? "Support" : "Customer" };
+  return { person, permissions: p, kind: person.role === "System_Admin" ? "Administration" : person.role === "Support_Staff" ? "Support" : "Customer" };
 }
 
 export function Portal({ needs, children }: { needs?: string; children: (access: Access) => ReactNode }) {
   const router = useRouter();
   const [access, setAccess] = useState<Access>(), [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
     loadAccess().then((data) => { if (live) setAccess(data); }, (failure) => {
       if (!live) return;
-      if (failure instanceof ApiError && failure.status === 401) router.replace("/login");
+      if (failure instanceof ApiError && failure.status === 401) router.replace("/session-ended");
       else setError(message(failure));
     });
     return () => { live = false; };
+  }, [router, revision]);
+  useEffect(() => {
+    function ended() { setAccess(undefined); router.replace("/session-ended"); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) { setAccess(undefined); setRevision((value) => value + 1); } }
+    window.addEventListener("securefin:session-ended", ended);
+    window.addEventListener("pageshow", restored);
+    return () => { window.removeEventListener("securefin:session-ended", ended); window.removeEventListener("pageshow", restored); };
   }, [router]);
   if (!access) return <main className="shell-main" id="main"><p role={error ? "alert" : "status"}>{error || "Loading workspace…"}</p></main>;
   const links: [string, string][] = access.kind === "Customer"
-    ? [["/customer", "Overview"], ["/customer/account", "My account"]]
-    : [["/staff", "Support"], ["/staff/customers", "Customers"]];
-  if (access.kind === "Administration") links.push(["/admin", "Administration"], ["/admin/users", "Users"],
-    ["/admin/sessions", "Session controls"], ["/admin/audit", "Audit log"]);
-  links.push(["/security", "Account security"], ["/security/sessions", "Sessions"], ["/security/activity", "Security activity"]);
+    ? [["/customer", "My Workspace"]]
+    : access.kind === "Support" ? [["/staff/customers", "Identity Lookup"]] : [["/admin/users", "Access Management"]];
+  links.push(["/security", "Account Security"]);
 
   async function signOut() {
     setBusy(true); setError("");

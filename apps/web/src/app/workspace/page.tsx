@@ -13,7 +13,7 @@ export default function Workspace() {
       if (live) router.replace(kind === "Administration" ? "/admin" : kind === "Support" ? "/staff" : "/customer");
     }, (failure) => {
       if (!live) return;
-      if (failure instanceof ApiError && failure.status === 401) router.replace("/login");
+      if (failure instanceof ApiError && failure.status === 401) router.replace("/session-ended");
       else setError(message(failure));
     });
     return () => { live = false; };

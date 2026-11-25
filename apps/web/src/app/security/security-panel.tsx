@@ -1,96 +1,161 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError, api, message } from "../client-api";
 import { type Person, Portal } from "../portal";
-import { Reauth } from "../reauth";
+import { Reauth, type Proof, type StepUpRequest } from "../reauth";
+import { Modal } from "../modal";
+import { PasswordHints } from "../password-hints";
+import { useTourAnchor, useTourScene } from "../cipher/cipher";
+import { activityScene, methodsScene, sessionsScene } from "../cipher/security-scenes";
 
-type Tab = "overview" | "sign-in-methods" | "sessions" | "activity";
-type Summary = { email_verified: boolean; mfa_enabled: boolean; google_linked: boolean; active_sessions: number };
-type Session = { id: string; expires_at: number; current: boolean };
-type Event = { event_type: string; result: string; occurred_at: string };
-type Data = Summary | Session[] | Event[];
-const labels = {overview:"Account security", "sign-in-methods":"Sign-in methods", sessions:"Sessions", activity:"Security activity"};
-const paths = {overview:"security-summary", "sign-in-methods":"security-summary", sessions:"sessions", activity:"security-events"};
+type Tab = "sign-in-methods" | "sessions" | "activity";
+type Summary = { email_verified: boolean; mfa_enabled: boolean; google_linked: boolean; active_sessions: number; google_available: boolean; mfa_replacement_available: boolean; recovery_regeneration_available: boolean };
+type Session = { id: string; issued_at: number; expires_at: number; current: boolean };
+type SecurityEvent = { event_type: string; result: string; occurred_at: string };
+type Data = Summary | Session[] | SecurityEvent[];
+const paths = { "sign-in-methods": "security-summary", sessions: "sessions", activity: "security-events" };
+const time = (value: string | number) => new Date(typeof value === "number" ? value * 1000 : value).toLocaleString();
 
-export function SecurityPanel({ tab = "overview" }: { tab?: Tab }) {
-  return <Portal>{({ person }) => <Panel key={tab} person={person} tab={tab} />}</Portal>;
+export function SecurityPanel({ tab = "sign-in-methods" }: { tab?: Tab }) {
+  return <Portal>{({ person }) => <Panel key={person.id + tab} person={person} tab={tab} />}</Portal>;
 }
 
-function Panel({ tab, person }: { tab: Tab; person: Person }) {
+function Panel({ person, tab }: { person: Person; tab: Tab }) {
   const router = useRouter();
-  const [data, setData] = useState<Data>(), [error, setError] = useState(""), [revision, setRevision] = useState(0);
-  const [revoke, setRevoke] = useState<string>(), [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{ revision: number; data?: Data; error?: string }>();
+  const [notice, setNotice] = useState(""), [failure, setFailure] = useState("");
+  const [action, setAction] = useState<"password" | "recovery" | "unlink">();
+  const [candidate, setCandidate] = useState(""), [draft, setDraft] = useState("");
+  const [codes, setCodes] = useState<string[]>(), [revoke, setRevoke] = useState<Session | "others">();
+  const [event, setEvent] = useState<SecurityEvent>(), [busy, setBusy] = useState(false);
+  const methodsAnchor = useTourAnchor<HTMLElement>("security.methods");
+  const recoveryAnchor = useTourAnchor<HTMLDivElement>("security.recovery-codes");
+  const sessionsTabAnchor = useTourAnchor<HTMLAnchorElement>("security.tab.sessions");
+  const sessionsAnchor = useTourAnchor<HTMLElement>("sessions.list");
+  const timelineAnchor = useTourAnchor<HTMLElement>("activity.timeline");
+  const data = result?.revision === revision ? result.data : undefined;
+  const error = result?.revision === revision ? result.error : undefined;
+  const scene = useMemo(() => {
+    if (!data) return undefined;
+    const base = tab === "sign-in-methods" ? methodsScene : tab === "sessions" ? sessionsScene : activityScene;
+    if (tab !== "sessions" || !Array.isArray(data) || (data as Session[]).some((session) => !session.current)) return base;
+    return { ...base, dialogues: base.dialogues.map((dialogue) => dialogue.id === "05B" ? { ...dialogue, body: "You're only signed in here right now. If another session appears, you can review and revoke it from this list." } : dialogue) };
+  }, [data, tab]);
+  useTourScene(scene);
+
   useEffect(() => {
     let live = true;
-    api<Data>("/api/portal/me/" + paths[tab]).then((value) => { if (live) setData(value); }, (failure) => {
-      if (!live) return;
-      if (failure instanceof ApiError && failure.status === 401) router.replace("/login");
-      else setError(message(failure));
+    api<Data>("/api/portal/me/" + paths[tab]).then((data) => {
+      if (live) setResult({ revision, data });
+    }, (error) => {
+      if (live) setResult({ revision, error: message(error) });
     });
     return () => { live = false; };
-  }, [router, tab, revision]);
+  }, [tab, revision]);
 
-  async function signOutSessions() {
-    setBusy(true); setError("");
-    try {
-      await api("/api/portal/me/sessions" + (revoke === "others" ? "" : "/" + revoke), "DELETE");
-      setData(undefined); setRevoke(undefined); setRevision(revision + 1); setNotice("Session access removed.");
-    } catch (failure) { setError(message(failure)); }
-    finally { setBusy(false); }
-  }
-
-  function newPassword(event: FormEvent<HTMLFormElement>) {
+  function close() { if (!busy) { setAction(undefined); setCandidate(""); setDraft(""); setRevoke(undefined); } }
+  function password(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPassword(String(new FormData(event.currentTarget).get("password")));
-    event.currentTarget.reset();
+    const form = event.currentTarget, fields = new FormData(form);
+    if (fields.get("password") !== fields.get("confirmation")) { setFailure("Check the fields and try again."); return; }
+    setCandidate(String(fields.get("password"))); setDraft(""); setFailure(""); form.reset();
+  }
+  const summary = data && !Array.isArray(data) ? data : undefined;
+  const request: StepUpRequest | undefined = action ? { target_id: person.id,
+    action: action === "password" ? "change_password" : action === "recovery" ? "regenerate_recovery_codes" : "google_unlink",
+    ...(action === "password" ? { value: candidate } : {}),
+  } : undefined;
+
+  async function apply(proof: Proof) {
+    if (!action) return;
+    const path = action === "password" ? "change-password" : action === "recovery" ? "recovery-codes/regenerate" : "google/unlink";
+    try {
+      const result = await api<{ recovery_codes: string[] }>("/api/portal/me/" + path, "POST", { ...proof, ...(action === "password" ? { password: candidate } : {}) });
+      if (action === "password") { setCandidate(""); setAction(undefined); router.replace("/session-ended"); router.refresh(); return; }
+      if (action === "recovery") setCodes(result.recovery_codes);
+      setAction(undefined); setRevision((v) => v + 1);
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 500) setRevision((v) => v + 1);
+      throw error;
+    }
+  }
+  async function revokeSessions() {
+    if (!revoke || busy) return;
+    setBusy(true); setFailure("");
+    try {
+      await api("/api/portal/me/sessions" + (revoke === "others" ? "" : "/" + revoke.id), "DELETE");
+      setNotice("Session access removed."); setRevoke(undefined); setRevision((v) => v + 1);
+    } catch (error) {
+      setFailure(message(error)); setRevoke(undefined); setRevision((v) => v + 1);
+    } finally { setBusy(false); }
   }
 
   return <>
-    <h1>{labels[tab]}</h1>
-    <nav className="row" aria-label="Account security sections">
-      <Link href="/security">Overview</Link><Link href="/security/sign-in-methods">Sign-in methods</Link>
-      <Link href="/security/sessions">Sessions</Link><Link href="/security/activity">Security activity</Link>
+    <div className="security-heading"><h1>Account Security</h1><p className="muted">Manage how you sign in and protect your identity.</p></div>
+    <nav className="security-tabs" aria-label="Account security sections">
+      <Link href="/security/sign-in-methods" aria-current={tab === "sign-in-methods" ? "page" : undefined}>Sign-in Methods</Link>
+      <Link ref={sessionsTabAnchor} href="/security/sessions" aria-current={tab === "sessions" ? "page" : undefined}>Active Sessions</Link>
+      <Link href="/security/activity" aria-current={tab === "activity" ? "page" : undefined}>Security Activity</Link>
     </nav>
-    {notice && <p role="status">{notice}</p>}
-    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}{failure && <p className="error" role="alert">{failure}</p>}
+    {error && <div className="stack"><p className="error" role="alert">{error}</p><button className="secondary" onClick={() => setRevision((v) => v + 1)}>Try again</button></div>}
     {!data && !error && <p role="status">Loading security details…</p>}
-    {data && !Array.isArray(data) && <section className="panel stack">
-      <p>Email: {data.email_verified ? "Verified" : "Pending"}</p>
-      <p>Authenticator: {data.mfa_enabled ? "Enabled" : "Not set up"}</p>
-      <p>Google account: {data.google_linked ? "Linked" : "Not linked"}</p>
-      <p>Active sessions: {data.active_sessions}</p>
+    {summary && <div className="security-columns">
+      <section className="security-illustration"><Image src="/assets/pixel/shield-lock.png" width={230} height={280} alt="" />
+        <h2>Your security methods</h2><p>Multiple layers of protection</p><span className="art-accent" aria-hidden="true" /></section>
+      <section ref={methodsAnchor} className="security-methods" aria-label="Sign-in methods">
+        <Method icon="key" title="Password" description="Manage your account password." status="Configured" positive><button className="text-button" onClick={() => setAction("password")}>Change password →</button></Method>
+        <Method icon="authenticator" title="Authenticator app" description="Time-based one-time passwords." status={summary.mfa_enabled ? "Enabled" : "Not set up"} positive={summary.mfa_enabled}>
+          <button className="text-button" disabled title="Authenticator replacement is not available">Manage →</button>
+        </Method>
+        <Method icon="google" title="Google account" description="Linked sign-in method." status={summary.google_linked ? "Linked" : "Not linked"} positive={summary.google_linked}>
+          <button className="text-button" disabled={!summary.google_linked || !summary.google_available} onClick={() => setAction("unlink")} title={!summary.google_available ? "Google sign-in is unavailable" : !summary.google_linked ? "Google connection is not available here yet" : undefined}>{summary.google_linked ? "Unlink →" : "Connect →"}</button>
+        </Method>
+        <div ref={recoveryAnchor}><Method icon="recovery-codes" title="Recovery codes" description="Backup access to your account." status="Backup codes">
+          <button className="text-button" disabled={!summary.recovery_regeneration_available} onClick={() => setAction("recovery")}>Manage →</button>
+        </Method></div>
+        <p className="method-note">{person.email} · {summary.email_verified ? "Verified" : "Pending"}</p>
+      </section>
+    </div>}
+    {tab === "sessions" && Array.isArray(data) && <div className="security-columns">
+      <section className="security-illustration"><Image src="/assets/pixel/session-hub.png" width={250} height={230} alt="" /><h2>Your connected devices</h2><p>Review active account access.</p><span className="art-accent" aria-hidden="true" /></section>
+      <section ref={sessionsAnchor} className="session-list" aria-label="Active sessions"><div className="row"><h2>Active sessions</h2><span className="badge">{data.length}</span></div>
+        {data.length === 0 && <p>No sessions to display.</p>}
+        {(data as Session[]).map((session, i) => <div className="session-row" key={session.id}><Image src="/assets/pixel/laptop.png" width={44} height={44} alt="" />
+          <div><h3>{session.current ? "Current session" : `Another session ${i + 1}`}</h3><p>Signed in {time(session.issued_at)}</p><p>Expires {time(session.expires_at)}</p></div>
+          {session.current ? <span className="method-status">Current session</span> : <button className="text-button" onClick={() => setRevoke(session)}>Revoke →</button>}
+        </div>)}
+        {(data as Session[]).some((session) => !session.current) ? <button className="secondary" onClick={() => setRevoke("others")}>Revoke other sessions</button> : data.length === 1 && <p className="method-note">You&apos;re only signed in on this device.</p>}
+      </section>
+    </div>}
+    {tab === "activity" && Array.isArray(data) && <section ref={timelineAnchor} className="security-timeline" aria-label="Security activity">
+      <header className="timeline-heading"><Image src="/assets/pixel/audit-archive.png" width={66} height={66} alt="" /><div><h2>Your security timeline</h2><p className="muted">Review important security events on your account.</p></div></header>
+      {data.length === 0 ? <p>No security activity yet.</p> : (data as SecurityEvent[]).map((item, i) => <article className="timeline-event" key={item.occurred_at + i}>
+        <Image src="/assets/pixel/receipt.png" width={36} height={36} alt="" /><div><h3>{item.event_type.replaceAll("_", " ")}</h3><p>{time(item.occurred_at)}</p></div><span className="badge">{item.result}</span><button className="text-button" onClick={() => setEvent(item)}>Details →</button>
+      </article>)}
     </section>}
-    {tab === "sign-in-methods" && (password ? <section className="panel">
-      <Reauth email={person.email} cancel={() => setPassword("")} submit={async (proof) => {
-        await api("/api/portal/me/change-password", "POST", { ...proof, password });
-        setPassword(""); router.replace("/login"); router.refresh();
-      }} />
-    </section> : <form className="panel stack" onSubmit={newPassword}>
-      <h2>Change password</h2><label>New password<input name="password" type="password" autoComplete="new-password"
-        minLength={12} maxLength={128} required /></label><button>Continue</button>
-    </form>)}
-    {tab === "sessions" && Array.isArray(data) && <>
-      {data.length === 0 && <p>No sessions to display.</p>}
-      {(data as Session[]).map((session) => <div className="panel row" key={session.id}>
-        <span>{session.current ? "Current session" : "Another session"}</span>
-        <span className="muted">Expires {new Date(session.expires_at * 1000).toLocaleTimeString()}</span>
-        {!session.current && <button className="secondary" onClick={() => setRevoke(session.id)}>Sign out this session</button>}
-      </div>)}
-      {(data as Session[]).some((session) => !session.current) && <button className="secondary"
-        onClick={() => setRevoke("others")}>Sign out other sessions</button>}
-      {revoke && <section className="panel stack"><h2>Confirm sign out</h2><p>The selected sessions will lose access.</p>
-        <div className="row"><button className="danger" disabled={busy} onClick={signOutSessions}>Sign out</button>
-          <button className="secondary" disabled={busy} onClick={() => setRevoke(undefined)}>Cancel</button></div></section>}
-    </>}
-    {tab === "activity" && Array.isArray(data) && (data.length === 0 ? <p>No security events yet.</p> :
-      <div className="table-wrap"><table><thead><tr><th>Event</th><th>Result</th><th>Time</th></tr></thead>
-        <tbody>{(data as Event[]).map((event, index) => <tr key={event.occurred_at + index}>
-          <td>{event.event_type.replaceAll("_", " ")}</td><td>{event.result}</td>
-          <td>{new Date(event.occurred_at).toLocaleString()}</td></tr>)}</tbody>
-      </table></div>)}
+    {action && <Modal title={action === "password" ? "Change password" : action === "recovery" ? "Update recovery codes" : "Unlink Google account"} close={close} dismissible={!busy}>
+      {action === "password" && !candidate ? <form className="stack" onSubmit={password}>
+        <label>New password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required onChange={(event) => setDraft(event.target.value)} aria-describedby="password-guidance" /></label>
+        <PasswordHints value={draft} /><label>Confirm password<input name="confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+        <div className="actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button>Continue</button></div>
+      </form> : <><p className="muted">{action === "password" ? "Previous sessions will lose access if the change succeeds." : action === "recovery" ? "Existing recovery codes will stop working when new codes are issued." : "Password and authenticator sign-in remain required."}</p>
+        <Reauth request={request!} cancel={close} submit={apply} onBusyChange={setBusy} /></>}
+    </Modal>}
+    {codes && <Modal title="Save your recovery codes" close={() => setCodes(undefined)}><p>Each code works once. Save them somewhere safe.</p><ul className="recovery-code-grid">{codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul><button onClick={() => setCodes(undefined)}>I&apos;ve saved my codes</button></Modal>}
+    {revoke && <Modal title={revoke === "others" ? "Revoke other sessions?" : "Revoke this session?"} close={close} dismissible={!busy}>
+      <p>The selected sessions will lose access. The current session remains active.</p>{revoke !== "others" && <p className="muted">Signed in {time(revoke.issued_at)}</p>}
+      <div className="actions"><button className="secondary" disabled={busy} onClick={close}>Cancel</button><button className="danger" disabled={busy} onClick={revokeSessions}>{busy ? "Please wait…" : "Revoke session"}</button></div>
+    </Modal>}
+    {event && <Modal title="Security event details" close={() => setEvent(undefined)}><dl className="event-details"><dt>Event type</dt><dd>{event.event_type.replaceAll("_", " ")}</dd><dt>Time</dt><dd>{time(event.occurred_at)}</dd><dt>Result</dt><dd>{event.result}</dd></dl><button onClick={() => setEvent(undefined)}>Done</button></Modal>}
   </>;
+}
+
+function Method({ icon, title, description, status, positive = false, children }: { icon: string; title: string; description: string; status: string; positive?: boolean; children: ReactNode }) {
+  return <div className="method-row"><Image src={icon === "google" ? "/assets/brand/google-g.svg" : `/assets/pixel/${icon}.png`} width={46} height={46} alt="" /><div><h3>{title}</h3><p>{description}</p></div><span className="method-status" data-positive={positive}>{status}</span>{children}</div>;
 }

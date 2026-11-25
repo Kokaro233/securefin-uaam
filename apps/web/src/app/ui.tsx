@@ -43,7 +43,7 @@ export function Shell({ workspace, links, children }: { workspace: string; links
   return <div className="shell">
     <header className="topbar"><Brand /><span className="topbar-note">{workspace}</span><HeaderDivider /></header>
     <aside className="sidebar"><nav aria-label={workspace}>
-      {links.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
+      {links.map(([href, label]) => <Link key={href} href={href} aria-current={(href === "/security" ? path.startsWith(href) : path === href || (href === "/customer" && path.startsWith(href))) ? "page" : undefined}>{label}</Link>)}
     </nav></aside>
     <main id="main" className="shell-main"><header><span className="badge">{workspace}</span></header>{children}</main>
   </div>;

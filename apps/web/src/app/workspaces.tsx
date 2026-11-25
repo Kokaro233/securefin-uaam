@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api, message } from "./client-api";
 import { Portal } from "./portal";
-import { type Proof, Reauth } from "./reauth";
+import { type Proof, type StepUpRequest, Reauth } from "./reauth";
 
 type User = { id: string; email: string; full_name: string; status: string; role: string };
 type Customer = { id: string; masked_email: string; masked_name: string; status: string };
@@ -19,7 +19,7 @@ function useData<T>(path: string) {
     let live = true;
     api<T>(path).then((data) => { if (live) setResult({ path, data }); }, (failure) => {
       if (!live) return;
-      if (failure instanceof ApiError && failure.status === 401) router.replace("/login");
+      if (failure instanceof ApiError && failure.status === 401) router.replace("/session-ended");
       else setResult({ path, error: failure instanceof ApiError && failure.status === 404 ? "No matching record." : message(failure) });
     });
     return () => { live = false; };
@@ -97,7 +97,7 @@ function AuditLog() {
 
 type Change = { field: "role" | "status" | "sessions"; value: string };
 
-function UserDetail({ id, email }: { id: string; email: string }) {
+function UserDetail({ id }: { id: string; email: string }) {
   const result = useData<User>("/api/portal/admin/users/" + id);
   const [updated, setUpdated] = useState<User>(), [action, setAction] = useState<Change>(), [notice, setNotice] = useState("");
   const user = updated ?? result?.data;
@@ -131,15 +131,15 @@ function UserDetail({ id, email }: { id: string; email: string }) {
         {user.status === "DISABLED" ? "Enable account" : "Disable account"}</button>
       <button className="danger" onClick={() => setAction({ field:"sessions", value:"" })}>Revoke sessions</button>
     </div>
-    {action && <Confirm email={email} apply={apply} close={() => setAction(undefined)} />}
+    {action && <Confirm request={{ action: action.field === "role" ? "change_role" : action.field === "status" ? "change_status" : "revoke_sessions", target_id: id, ...(action.field === "sessions" ? {} : { value: action.value }) }} apply={apply} close={() => setAction(undefined)} />}
   </>;
 }
 
-function Confirm({ email, apply, close }: { email: string; apply: (proof: Proof) => Promise<void>; close: () => void }) {
+function Confirm({ request, apply, close }: { request: StepUpRequest; apply: (proof: Proof) => Promise<void>; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog ref={ref} aria-label="Confirm account change" onCancel={close}>
     <p className="muted">Existing sessions for this account will lose access if the change succeeds.</p>
-    <Reauth email={email} submit={apply} cancel={close} />
+    <Reauth request={request} submit={apply} cancel={close} />
   </dialog>;
 }
