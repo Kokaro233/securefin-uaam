@@ -11,13 +11,13 @@ import { useTourAnchor, useTourScene } from "./cipher/cipher";
 import type { Scene } from "./cipher/dialogues";
 import { type Proof, type StepUpRequest, Reauth } from "./reauth";
 
-const staffScene: Scene = { id: "staff-lookup", dialogues: [
+const staffScene: Scene = { id: "staff-lookup", step: 8, dialogues: [
   { id: "staff-search", title: "Identity Lookup", body: "Enter a customer ID to look up permitted details.", anchor: "staff.search", action: "G03", kind: "act" },
 ] };
-const adminScene: Scene = { id: "admin-users", dialogues: [
+const adminScene: Scene = { id: "admin-users", step: 9, dialogues: [
   { id: "admin-search", title: "User directory", body: "Filter users by email, role and account status.", anchor: "admin.search", action: "G03", kind: "act" },
 ] };
-const auditScene: Scene = { id: "admin-audit", dialogues: [
+const auditScene: Scene = { id: "admin-audit", step: 10, dialogues: [
   { id: "audit-list", title: "System audit logs", body: "Archive status comes from the records returned by the backend.", anchor: "audit.list", action: "G07", kind: "end" },
 ] };
 

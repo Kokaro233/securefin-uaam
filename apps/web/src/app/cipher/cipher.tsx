@@ -7,7 +7,8 @@ import { CipherSprite } from "./sprite";
 import type { Scene } from "./dialogues";
 import "./cipher.css";
 
-type Registry = { anchor: (id: string, node: HTMLElement | null) => void; scene: (value: Scene) => () => void };
+type TourContext = { kind: "Customer" | "Support" | "Administration" };
+type Registry = { context: (value: TourContext) => () => void; anchor: (id: string, node: HTMLElement | null) => void; scene: (value: Scene) => () => void };
 const Context = createContext<Registry | null>(null);
 export function useTourAnchor<T extends HTMLElement = HTMLElement>(id: string) {
   const registry = useContext(Context);
@@ -18,6 +19,11 @@ export function useTourScene(scene: Scene | undefined) {
   useEffect(() => scene ? registry?.scene(scene) : undefined, [registry, scene]);
 }
 
+export function useTourContext(kind: TourContext["kind"] | undefined) {
+  const registry = useContext(Context);
+  useEffect(() => kind ? registry?.context({ kind }) : undefined, [registry, kind]);
+}
+
 type Box = { x: number; y: number; width: number; height: number };
 type Position = { bubble: Box; sprite: Box; welcome: Box; target?: Box; line?: string };
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
@@ -25,14 +31,15 @@ const box = (element: Element): Box => { const r = element.getBoundingClientRect
 const visible = (element: HTMLElement) => element.isConnected && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
 
 function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, active: boolean): Position {
-  const view = window.visualViewport, vw = view?.width ?? innerWidth, vh = view?.height ?? innerHeight;
+  const view = innerWidth < 760 ? window.visualViewport : undefined;
+  const vw = view?.width ?? innerWidth, vh = view?.height ?? innerHeight;
   const ox = view?.offsetLeft ?? 0, oy = view?.offsetTop ?? 0;
   const mobile = vw < 760, auth = !!document.querySelector(".auth-layout");
   const verification = !!document.querySelector("[data-auth-view=verification]");
   const size = mobile ? 112 : verification ? Math.min(250, vw * .2) : auth ? Math.min(440, vw * .32) : 220;
   const clampX = (x: number, width: number) => Math.max(ox + 16, Math.min(x, ox + vw - width - 16));
   const clampY = (y: number, height: number) => Math.max(oy + 16, Math.min(y, oy + vh - height - 16));
-  const controls = [...document.querySelectorAll<HTMLElement>("main input, main button, main select, main a")].filter(visible).map(box);
+  const controls = [...document.querySelectorAll<HTMLElement>("main input, main button, main select, main a, .sidebar a, .sidebar button, .topbar a, .topbar button")].filter(visible).map(box);
   const sprite: Box = { x: auth && !mobile ? clampX((verification ? vw * .12 : vw * .255) - size / 2, size) : clampX(vw - size - 24, size), y: clampY(auth && !mobile ? vh * .56 - size * .45 : vh - size - 20, size), width: size, height: size * 1199 / 1312 };
   // I move the idle mascot away from buttons and links instead of moving the page.
   const idleCandidates = [sprite, { ...sprite, x: ox + 16 }, { ...sprite, y: oy + 82 }, { ...sprite, x: ox + 16, y: oy + 82 }];
@@ -40,7 +47,15 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const width = Math.min(330, vw - 32), height = bubble?.offsetHeight || 220;
   const form = document.querySelector(".auth-form")?.getBoundingClientRect();
   const welcomeWidth = Math.min(330, mobile ? vw - 144 : vw * .24);
-  const welcome: Box = { x: clampX(Math.min(vw * .335, (form?.left ?? vw) - welcomeWidth - 24), welcomeWidth), y: clampY(vh * .25, height), width: welcomeWidth, height };
+  const welcomeCandidates = [
+    { x: idle.x + idle.width + 20, y: idle.y - height * .4 },
+    { x: idle.x + (idle.width - welcomeWidth) / 2, y: idle.y - height - 30 },
+    { x: ox + 20, y: oy + 88 },
+    { x: (form?.left ?? vw) - welcomeWidth - 24, y: oy + 88 },
+  ].map((p) => ({ x: clampX(p.x, welcomeWidth), y: clampY(p.y, height), width: welcomeWidth, height }));
+  const welcomeScore = (p: Box) => overlap(p, idle) * 30 + controls.reduce((sum, item) => sum + overlap(p, item) * 20, 0)
+    + Math.hypot(p.x - idle.x, p.y - idle.y) * .01;
+  const welcome = welcomeCandidates.sort((a, b) => welcomeScore(a) - welcomeScore(b))[0];
   if (!active || !target || !visible(target)) return { sprite: idle, welcome, bubble: { x: 16, y: 16, width, height } };
   const r = box(target);
   if (r.y + r.height < oy || r.y > oy + vh || r.x + r.width < ox || r.x > ox + vw) return { sprite: idle, welcome, bubble: { x: 16, y: 16, width, height } };
@@ -66,26 +81,32 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
 export function CipherProvider({ children }: { children: ReactNode }) {
   const anchors = useRef(new Map<string, HTMLElement>());
   const [scene, setScene] = useState<Scene>(), [revision, setRevision] = useState(0);
+  const [context, setContext] = useState<TourContext>();
   const [enabled, setEnabled] = useState(false), [confirm, setConfirm] = useState(false);
   const [progress, setProgress] = useState({ scene: "", index: 0 });
   const [position, setPosition] = useState<Position>(), [modalOpen, setModalOpen] = useState(false);
   const bubble = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const registry = useMemo<Registry>(() => ({
+    context(value) { setContext(value); return () => setContext((current) => current === value ? undefined : current); },
     anchor(id, node) { if (node) anchors.current.set(id, node); else anchors.current.delete(id); setRevision((v) => v + 1); },
     scene(value) { setScene(value); return () => setScene((current) => current === value ? undefined : current); },
   }), []);
   const index = scene?.id === progress.scene ? progress.index : 0;
   const dialogue = scene?.dialogues[index];
+  const total = context?.kind === "Customer" && scene?.step && scene.step >= 3 && scene.step <= 7 ? 7 : 10;
   const active = enabled && !!dialogue && !modalOpen && !confirm;
   const welcome = (!!scene?.welcome || ["sign-in", "register", "set-password"].includes(scene?.id ?? "")) && !enabled && !modalOpen && !confirm;
   useLayoutEffect(() => {
-    let pending = 0;
+    let queued = false, live = true;
+    function measure() {
+      setModalOpen(!!document.querySelector("dialog[open]"));
+      const next = locate(dialogue ? anchors.current.get(dialogue.anchor) : undefined, bubble.current, active);
+      setPosition((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+    }
     function update() {
-      cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(() => {
-        setModalOpen(!!document.querySelector("dialog[open]"));
-        setPosition(locate(dialogue ? anchors.current.get(dialogue.anchor) : undefined, bubble.current, active));
-      });
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => { queued = false; if (live) measure(); });
     }
     const observer = new ResizeObserver(update), mutations = new MutationObserver(update);
     observer.observe(document.body); if (bubble.current) observer.observe(bubble.current);
@@ -93,8 +114,8 @@ export function CipherProvider({ children }: { children: ReactNode }) {
     mutations.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "hidden"] });
     window.addEventListener("resize", update); window.addEventListener("scroll", update, true);
     visualViewport?.addEventListener("resize", update); visualViewport?.addEventListener("scroll", update);
-    update();
-    return () => { cancelAnimationFrame(pending); observer.disconnect(); mutations.disconnect(); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); visualViewport?.removeEventListener("resize", update); visualViewport?.removeEventListener("scroll", update); };
+    measure();
+    return () => { live = false; observer.disconnect(); mutations.disconnect(); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); visualViewport?.removeEventListener("resize", update); visualViewport?.removeEventListener("scroll", update); };
   }, [dialogue, active, revision]);
   useEffect(() => {
     function escape(event: KeyboardEvent) {
@@ -118,7 +139,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
     </svg>}
     {active && position.target && dialogue && <section key={dialogue.id} ref={bubble} className="cipher-bubble" aria-label="Cipher's guide"
       style={{ left: position.bubble.x, top: position.bubble.y, width: position.bubble.width }}>
-      <header><h2>{dialogue.title}</h2><span>{scene?.step ? `STEP ${String(scene.step).padStart(2, "0")} / 10` : "HELP"}</span></header>
+      <header><h2>{dialogue.title}</h2><span>{scene?.step ? `STEP ${String(scene.step).padStart(2, "0")} / ${total}` : "HELP"}</span></header>
       <p aria-live="polite">{dialogue.body}</p>
       <footer><span className="cipher-dots" aria-label={`Part ${index + 1} of ${scene!.dialogues.length}`}>{scene!.dialogues.map((d, i) => <i key={d.id} data-current={i === index} />)}</span>
         <button type="button" className="cipher-link" disabled={!index} onClick={() => setProgress({ scene: scene!.id, index: index - 1 })}>← Back</button>

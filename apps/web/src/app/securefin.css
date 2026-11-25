@@ -229,3 +229,22 @@ button.text-button:before,button.text-button:after{display:none}
 .management-columns td small{display:block;overflow-wrap:anywhere}
 .management-columns td code{font-size:12px;overflow-wrap:anywhere}
 .management-columns td .text-button{padding:6px 0;text-align:left;justify-content:flex-start}
+
+.auth-form:has(form[data-flow=login]){min-height:0;justify-content:flex-start;gap:24px}
+.auth-form:has(form[data-flow=login]) .auth-or{margin-top:6px}
+.auth-form:has(form[data-flow=login]) .auth-signup{margin-top:12px}
+
+.shell>.topbar{padding:0 28px;gap:24px}
+.sidebar{display:flex;flex-direction:column;gap:32px}
+.sidebar-account{display:grid;gap:18px;margin-top:auto;padding-top:20px;border-top:1px solid #82739080;font-size:13px}
+.sidebar-account .identity-heading{gap:12px;align-items:center}
+.sidebar-account .text-button{justify-content:flex-start}
+.account-avatar{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#9c7bdf,#594397);font-weight:650;color:white;letter-spacing:0}
+button.account-trigger{padding:0;min-height:40px;gap:8px;background:none}
+button.account-trigger:before,button.account-trigger:after{display:none}
+.mobile-navigation{display:none}
+.drawer-navigation nav{display:grid;gap:12px}
+@media(max-width:1023px){.shell{display:block}.shell>.topbar{height:64px;padding:0 20px;gap:14px}.shell>.sidebar{display:none}.mobile-navigation{display:flex;margin-bottom:22px}.shell .brand{width:170px;font-size:14px}.shell .header-links{gap:14px}.shell .connection-status{display:none}.shell-main{padding:24px 20px 140px}.shell .header-divider{min-width:15px}}
+@media(max-width:520px){.shell .header-links{display:none}.shell .header-divider{display:none}.shell .account-trigger{margin-left:auto}.shell .brand{width:auto}}
+.shell>.topbar{position:sticky;top:0}
+.shell>.sidebar{position:sticky;top:64px;align-self:start;height:calc(100dvh - 64px)}
