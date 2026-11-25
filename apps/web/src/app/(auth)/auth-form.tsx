@@ -7,8 +7,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, api, message } from "../client-api";
 import { MfaForm } from "./mfa/mfa-form";
 import { useTourAnchor, useTourScene } from "../cipher/cipher";
-import { registration, signIn } from "../cipher/dialogues";
+import { authSuccess, emailVerification, registration, signIn } from "../cipher/dialogues";
 import { PasswordHints } from "../password-hints";
+import { OtpInput } from "../otp-input";
 import type { Scene } from "../cipher/dialogues";
 
 const passwordHelp: Scene = { id: "set-password", dialogues: [{ id: "password-help", title: "Choose your password.",
@@ -16,7 +17,7 @@ const passwordHelp: Scene = { id: "set-password", dialogues: [{ id: "password-he
   anchor: "auth.new-password", action: "G03", kind: "end" }] };
 
 type Flow = "login" | "register" | "verify-email" | "forgot-password" | "reset-password";
-type Pending = { status: "MFA_PENDING"; challenge_id: string; ticket: string; purpose: "MFA_ENROLL" | "MFA_LOGIN" };
+type Pending = { status: "MFA_PENDING"; purpose: "MFA_ENROLL" | "MFA_LOGIN" };
 const actions: Record<Flow, string> = {login:"password", register:"register", "verify-email":"verify-email",
   "forgot-password":"forgot-password", "reset-password":"reset-password"};
 const title: Record<Flow, string> = {login:"Welcome back", register:"Create account", "verify-email":"Check your inbox",
@@ -34,27 +35,44 @@ export function AuthForm({ initial }: { initial: Flow }) {
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [newPassword, setNewPassword] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
   const passwordAnchor = useTourAnchor<HTMLInputElement>("login.password");
   const newPasswordAnchor = useTourAnchor<HTMLInputElement>("auth.new-password");
   const submitAnchor = useTourAnchor<HTMLButtonElement>("login.submit");
   const registerAnchor = useTourAnchor<HTMLFormElement>("register.form");
-  useTourScene(!pending ? flow === "login" ? signIn : flow === "register" ? registration : ["verify-email", "reset-password"].includes(flow) ? passwordHelp : undefined : undefined);
+  const emailAnchor = useTourAnchor<HTMLInputElement>("email-verify.code");
+  const continueAnchor = useTourAnchor<HTMLButtonElement>("mfa.continue");
+  useTourScene(verified ? authSuccess : pending ? undefined : flow === "login" ? signIn : flow === "register" ? registration : flow === "verify-email" ? emailVerification : flow === "reset-password" ? passwordHelp : undefined);
   useEffect(() => {
     if (!cooldown) return;
     const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
+  useEffect(() => {
+    if (initial !== "login") return;
+    let live = true;
+    api<Pending | { status: "NONE" | "MFA_VERIFIED" }>("/api/sign-in/state").then(async (state) => {
+      if (!live) return;
+      if (state.status === "MFA_PENDING") setPending(state);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [initial]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form), address = String(data.get("email") ?? "").trim();
     const body = Object.fromEntries(data);
+    if (["verify-email", "reset-password"].includes(flow) && data.get("confirm_password") !== data.get("password")) {
+      setError("Check the fields and try again."); return;
+    }
+    delete body.confirm_password;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await api<Pending | { status: string }>("/api/auth/" + actions[flow], "POST", body);
-      form.reset(); setNewPassword(""); setEmail(address);
-      if (flow === "login" && result.status === "MFA_PENDING" && "ticket" in result) setPending(result);
+      const result = await api<Pending | { status: string }>((flow === "login" ? "/api/sign-in/" : "/api/auth/") + actions[flow], "POST", body);
+      form.reset(); setNewPassword(""); setEmailCode(""); setEmail(address);
+      if (flow === "login" && result.status === "MFA_PENDING" && "purpose" in result) setPending(result);
       else if (flow === "register" || result.status === "EMAIL_VERIFICATION_REQUIRED") {
         setFlow("verify-email"); setCooldown(flow === "register" ? 60 : 0);
       } else if (flow === "forgot-password") {
@@ -76,23 +94,30 @@ export function AuthForm({ initial }: { initial: Flow }) {
     finally { setBusy(false); }
   }
 
-  if (pending) return <div className="stack">
+  if (verified) return <div className="verification-content stack" data-auth-view="verification">
+    <Image src="/assets/pixel/shield-success.png" width={92} height={92} alt="" className="verification-art" />
+    <h1>Verification successful</h1><p>Both checks are complete.</p>
+    <button ref={continueAnchor} onClick={() => { router.replace("/workspace"); router.refresh(); }}>Continue to dashboard →</button>
+  </div>;
+  if (pending) return <div className="stack verification-content" data-auth-view="verification">
     {error && <p role="alert" className="error">{error}</p>}
-    <MfaForm pending={pending} send={(path, body) => api("/api/auth/" + mfaPaths.get(path), "POST", body)}
+    <MfaForm pending={pending} send={(path, body) => api("/api/sign-in/" + mfaPaths.get(path), "POST", body)}
+      cancel={async () => { await api("/api/sign-in/cancel", "POST", {}); setError(""); setPending(undefined); }}
       onEnrolled={() => { setPending(undefined); setFlow("login"); setNotice("Authenticator set up. Sign in again."); }}
-      onVerified={async (proof) => {
+      onVerified={async () => {
         try {
-          await api("/api/session", "POST", { challenge_id: proof.challenge_id, ticket: proof.ticket });
-          router.replace("/workspace"); router.refresh();
+          await api("/api/sign-in/exchange", "POST", {});
+          setPending(undefined); setVerified(true);
         } catch (failure) {
           setError(message(failure)); setPending(undefined); setFlow("login");
         }
       }} />
-    <button type="button" className="secondary" onClick={() => { setError(""); setPending(undefined); }}>Back to sign in</button>
   </div>;
 
   const password = flow === "login" || flow === "verify-email" || flow === "reset-password";
   return <>
+    {["verify-email", "reset-password"].includes(flow) && <span hidden data-auth-view="verification" />}
+    {flow === "verify-email" && <Image className="verification-art" src="/assets/pixel/mail.png" width={76} height={76} alt="" />}
     <h1>{title[flow]}</h1>
     {(flow === "login" || flow === "register") && <><p className="auth-subtitle">{flow === "login" ? "Your SecureFin space is protected." : "Start your SecureFin journey."}</p><div className="auth-accent" aria-hidden="true"><span />›››››</div></>}
     {flow === "register" && <ol className="registration-steps" aria-label="Account setup steps"><li aria-current="step"><span>1</span>Account details</li><li><span>2</span>Email verification</li><li><span>3</span>Security setup</li></ol>}
@@ -103,8 +128,7 @@ export function AuthForm({ initial }: { initial: Flow }) {
       {flow === "register" && <label>Full name<input name="full_name" autoComplete="name" maxLength={120} required placeholder="Enter your full name" /></label>}
       <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="Enter your email"
         value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-      {flow === "verify-email" && <label>Verification code<input name="code" autoComplete="one-time-code"
-        inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required /></label>}
+      {flow === "verify-email" && <label>Verification code<OtpInput value={emailCode} change={setEmailCode} disabled={busy} anchor={emailAnchor} /></label>}
       {flow === "reset-password" && <label>Reset token<input name="token" minLength={43} maxLength={43} required /></label>}
       {password && <>
         <label>{flow === "login" ? "Password" : "New password"}<span className="password-field"><input ref={flow === "login" ? passwordAnchor : newPasswordAnchor} name="password" type={showPassword ? "text" : "password"} required placeholder="Enter your password" aria-label={flow === "login" ? "Password" : "New password"}
@@ -115,6 +139,7 @@ export function AuthForm({ initial }: { initial: Flow }) {
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{showPassword && <path d="m3 3 18 18" />}</svg>
           </button></span></label>
         {flow !== "login" && <PasswordHints value={newPassword} />}
+        {flow !== "login" && <label>Confirm password<input name="confirm_password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
       </>}
       {flow === "login" && <Link className="forgot-link" href="/forgot-password">Forgot password?</Link>}
       <button ref={flow === "login" ? submitAnchor : undefined} disabled={busy}>{busy ? "Please wait…" : {
