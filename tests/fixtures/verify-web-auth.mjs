@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import https from "node:https";
 import { fileURLToPath } from "node:url";
@@ -69,6 +69,15 @@ assert.deepEqual(session.body.data, { status: "AUTHENTICATED" }); protectedCooki
 const sessionCookie = cookie();
 const me = await check("the real session opens the protected identity", "/api/session", 200);
 assert.equal(me.body.data.email, account.email);
+await check("security summary comes from the current account", "/api/portal/me/security-summary", 200);
+const sessions = await check("active sessions include the real current session", "/api/portal/me/sessions", 200);
+assert.ok(sessions.body.data.some((entry) => entry.current));
+await check("own security activity is readable", "/api/portal/me/security-events", 200);
+await check("a customer cannot read the administrator directory", "/api/portal/admin/users", 403);
+await check("step-up cannot target another account", "/api/portal/me/step-up", 403,
+  { action: "change_password", target_id: randomUUID(), value: "a sufficiently long test password", password: account.password, code: totp(account.totp_uri) });
+await check("recovery codes cannot be rotated with a made-up proof", "/api/portal/me/recovery-codes/regenerate", 403,
+  { challenge_id: randomUUID(), ticket: randomBytes(32).toString("base64url") });
 await check("the verified proof cannot be exchanged twice", "/api/sign-in/exchange", 401, {}, { Cookie: verifiedCookie });
 const tampered = sessionCookie.replace(/(session=.{20})(.)/, (_, prefix, value) => prefix + (value === "A" ? "B" : "A"));
 await check("a tampered session is rejected", "/api/session", 401, undefined, { Cookie: tampered });

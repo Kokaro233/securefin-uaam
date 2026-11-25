@@ -8,6 +8,9 @@ export async function api<T>(path: string, method = "GET", body?: object): Promi
     ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!response.ok) {
+    if (response.status === 401 && (path.startsWith("/api/portal/") || (path === "/api/session" && method === "GET"))) {
+      window.dispatchEvent(new Event("securefin:session-ended"));
+    }
     const retry = response.headers.get("retry-after"), id = response.headers.get("x-request-id");
     throw new ApiError(response.status, retry && /^\d{1,6}$/.test(retry) ? Number(retry) : undefined,
       id && /^[0-9a-f-]{36}$/i.test(id) ? id : undefined);
