@@ -10,7 +10,7 @@ export const enrollment: Scene = { id: "enrollment", welcome: { title: "Set up y
 export const recoverySaved: Scene = { id: "recovery-saved", welcome: { title: "Save your recovery codes.", body: "These are your backup recovery codes. Each one works once. Save them somewhere safe." }, dialogues: [
   { id: "recovery-saved-help", title: "Save your recovery codes.", body: "These are your backup recovery codes. Each one works once. Save them somewhere safe.", anchor: "recovery-codes.notice", action: "G03", kind: "act" },
 ] };
-export const backup: Scene = { id: "recovery-login", welcome: { title: "One more check.", body: "Let's check it's really you. Enter the six-digit code from your authenticator. If your authenticator is temporarily unavailable, use a recovery code." }, dialogues: [
+export const backup: Scene = { id: "recovery-login", welcome: { title: "One more check.", body: "Open the authenticator app you linked earlier and enter the six-digit code for SecureFin. This step does not send an email. If your authenticator is temporarily unavailable, use a saved recovery code." }, dialogues: [
   { id: "recovery-login-help", title: "Use your backup code.", body: "Enter one of your saved recovery codes. Once accepted, that code can't be used again.", anchor: "mfa.code", action: "G07", kind: "act" },
 ] };
 export const authSuccess: Scene = { id: "auth-success", welcome: { title: "You're verified!", body: "Verification passed! Click Continue to open your workspace." }, dialogues: [
