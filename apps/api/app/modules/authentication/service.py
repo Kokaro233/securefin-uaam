@@ -71,6 +71,9 @@ class Authentication:
             ).on_conflict_do_nothing(index_elements=[User.email_normalized]).returning(User))
             if user is not None:
                 return await self.email_challenge(session, user, EMAIL_OTP)
+            user = await self.locked_user(session, email)
+            if user and user.status == PENDING and not user.email_verified:
+                return await self.email_challenge(session, user, EMAIL_OTP, cooldown=True)
         return None
 
     async def request_email(self, email, purpose):

@@ -86,7 +86,14 @@ def test_authentication_lifecycle(monkeypatch, caplog):
             now = datetime.now(UTC)
             await age_otp(user, expires_at=now - timedelta(seconds=1), created_at=now - timedelta(seconds=61))
             assert (await post("email-otp/verify", auth | {"code": first_code})).status_code == 400
+            repeated = await post("register", address | {"full_name": "Must not overwrite"})
+            assert repeated.status_code == 202 and repeated.json() == registered.json()
+            assert len(inbox.messages) == 2
+            unchanged = await find_user()
+            assert unchanged.full_name == "M2 Fixture" and unchanged.password_hash == user.password_hash
+            assert unchanged.status == "PENDING_EMAIL" and unchanged.role == "Customer"
             assert (await post("email-otp/send", address)).status_code == 202
+            assert len(inbox.messages) == 2
             second_code = inbox.messages[-1][1]
             assert second_code != first_code
             assert (await post("email-otp/verify", auth | {"code": first_code})).status_code == 400
@@ -94,6 +101,9 @@ def test_authentication_lifecycle(monkeypatch, caplog):
                 post("email-otp/verify", auth | {"code": second_code}) for _ in range(2)
             ])
             assert sorted(reply.status_code for reply in attempts) == [200, 400]
+            delivered = len(inbox.messages)
+            assert (await post("register", address | {"full_name": "Verified account"})).json() == registered.json()
+            assert len(inbox.messages) == delivered
             login = (await post("login/password", auth)).json()["data"]
             assert set(login) == {"status", "purpose", "challenge_id", "ticket"}
             assert (login["status"], login["purpose"]) == ("MFA_PENDING", MFA_ENROLL)
