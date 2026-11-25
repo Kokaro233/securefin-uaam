@@ -107,7 +107,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
     {welcome && <section ref={bubble} className="cipher-bubble cipher-welcome" aria-label="Cipher's welcome"
       style={{ left: position.welcome.x, top: position.welcome.y, width: position.welcome.width }}>
       <header><h2>{scene?.welcome?.title ?? (scene?.id === "sign-in" ? "Hi, welcome to SecureFin!" : scene?.dialogues[0].title)}</h2></header>
-      <p>{scene?.welcome?.body ?? (scene?.id === "sign-in" ? "I'm Cipher, your security guide. Click me to start the tour and see how SecureFin protects your account." : scene?.dialogues[0].body)}</p>
+      <p>{scene?.welcome?.body ?? (scene?.id === "sign-in" ? "I'm Cipher, your security guide. Click me to start the security overview and guided tour, and see how SecureFin protects your account." : scene?.dialogues[0].body)}</p>
       <span className="welcome-tail" aria-hidden="true" />
     </section>}
     {active && position.target && position.line && <svg className="cipher-guidance" aria-hidden="true">

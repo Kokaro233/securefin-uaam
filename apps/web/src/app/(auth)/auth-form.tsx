@@ -86,6 +86,7 @@ export function AuthForm({ initial }: { initial: Flow }) {
   }
 
   async function resend() {
+    if (busy || cooldown > 0 || !email) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await api("/api/auth/send-email", "POST", { email });
@@ -129,6 +130,11 @@ export function AuthForm({ initial }: { initial: Flow }) {
       <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="Enter your email"
         value={email} onChange={(event) => setEmail(event.target.value)} /></label>
       {flow === "verify-email" && <label>Verification code<OtpInput value={emailCode} change={setEmailCode} disabled={busy} anchor={emailAnchor} /></label>}
+      {flow === "verify-email" && <div className="verification-resend">
+        <div><span>Didn&apos;t receive a code?</span><button className="secondary" type="button" disabled={busy || cooldown > 0 || !email}
+          onClick={resend}>{cooldown ? `Resend verification code in ${cooldown}s` : "Resend verification code"}</button></div>
+        <small className="muted">Email may take a little time. Check your spam folder too. After resending, use the latest code.</small>
+      </div>}
       {flow === "reset-password" && <label>Reset token<input name="token" minLength={43} maxLength={43} required /></label>}
       {password && <>
         <label>{flow === "login" ? "Password" : "New password"}<span className="password-field"><input ref={flow === "login" ? passwordAnchor : newPasswordAnchor} name="password" type={showPassword ? "text" : "password"} required placeholder="Enter your password" aria-label={flow === "login" ? "Password" : "New password"}
@@ -147,8 +153,6 @@ export function AuthForm({ initial }: { initial: Flow }) {
         "forgot-password":"Send reset email", "reset-password":"Update password",
       }[flow]}</button>
     </form>
-    {flow === "verify-email" && <button className="secondary" type="button" disabled={busy || cooldown > 0 || !email}
-      onClick={resend}>{cooldown ? `Resend in ${cooldown}s` : "Resend code"}</button>}
     {flow === "login" ? <><div className="auth-or"><span />or<span /></div>
       <button type="button" className="google-option" disabled aria-describedby="google-availability"><Image src="/assets/brand/google-g.svg" width={24} height={24} alt="" /><span>Continue with Google</span><span aria-hidden="true">→</span></button>
       <small id="google-availability" className="google-availability">Google sign-in is not available yet.</small>

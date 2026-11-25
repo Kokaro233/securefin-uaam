@@ -81,7 +81,8 @@ export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
   return (
     <section className="stack">
       <Image className="verification-art" src={enrollment ? "/assets/pixel/authenticator.png" : recovery ? "/assets/pixel/recovery-codes.png" : "/assets/pixel/shield-lock.png"} width={76} height={76} alt="" />
-      <h1>{enrollment ? "Set up your authenticator" : recovery ? "Use a recovery code" : "Verify your identity"}</h1>
+      <h1>{enrollment ? "Set up your authenticator" : recovery ? "Use a recovery code" : "Enter your authenticator code"}</h1>
+      {!enrollment && !recovery && <p className="muted">Open the authenticator app you linked earlier and enter the six-digit code for SecureFin. This step does not send an email. If your authenticator is temporarily unavailable, use a saved recovery code.</p>}
       {error && <p role="alert">{error}</p>}
       {enrollment && !setup ? (
         <div ref={setupAnchor}><button type="button" disabled={busy} onClick={start}>Show setup QR code</button></div>
@@ -99,7 +100,7 @@ export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
           )}
           <form onSubmit={submit}>
             <label>
-              {recovery ? "Recovery code" : "Six-digit code"}
+              {recovery ? "Recovery code" : "Authenticator code"}
               {recovery ? <input ref={codeAnchor} required value={code} disabled={busy} autoCapitalize="none" spellCheck={false}
                 autoComplete="off" maxLength={35} pattern="[0-9a-fA-F]{8}(?:\x2d[0-9a-fA-F]{8}){3}" onChange={(event) => setCode(event.target.value)} />
                 : <OtpInput value={code} change={setCode} disabled={busy} anchor={codeAnchor} />}
