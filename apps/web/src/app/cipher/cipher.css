@@ -1,0 +1,36 @@
+.cipher-position{position:fixed;z-index:35;pointer-events:none;transition:left .6s ease-in-out,top .6s ease-in-out,width .3s}
+.cipher-character{display:block;width:100%;padding:0;border:0!important;border-image:none!important;background:none!important;box-shadow:none;pointer-events:auto;animation:cipher-hover 4.6s ease-in-out infinite;cursor:pointer;line-height:0;touch-action:manipulation}
+.cipher-character:focus-visible{outline:2px dashed var(--focus);outline-offset:-14px}
+.cipher-sprite{display:block;position:relative;aspect-ratio:1312/1199;pointer-events:none}
+.cipher-sprite img,.cipher-sprite canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+.cipher-guidance{position:fixed;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:34;filter:drop-shadow(0 0 3px #bb8dfacc)}
+.cipher-guidance rect,.cipher-guidance polyline{fill:none;stroke:#d1afff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.cipher-guidance circle{fill:#fff6ff;stroke:#d1afff;stroke-width:1.5}
+.cipher-bubble{position:fixed;z-index:36;isolation:isolate;padding:20px 22px 17px;background:none;color:#f4f2fa;border:0;filter:drop-shadow(0 0 4px #b891ee35);max-height:calc(100dvh - 32px)}
+.cipher-bubble::before,.cipher-bubble::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:#c9b6ef;clip-path:polygon(0 20px,5px 20px,5px 12px,12px 12px,12px 5px,20px 5px,20px 0,calc(100% - 20px) 0,calc(100% - 20px) 5px,calc(100% - 12px) 5px,calc(100% - 12px) 12px,calc(100% - 5px) 12px,calc(100% - 5px) 20px,100% 20px,100% calc(100% - 20px),calc(100% - 5px) calc(100% - 20px),calc(100% - 5px) calc(100% - 12px),calc(100% - 12px) calc(100% - 12px),calc(100% - 12px) calc(100% - 5px),calc(100% - 20px) calc(100% - 5px),calc(100% - 20px) 100%,20px 100%,20px calc(100% - 5px),12px calc(100% - 5px),12px calc(100% - 12px),5px calc(100% - 12px),5px calc(100% - 20px),0 calc(100% - 20px))}
+.cipher-bubble::after{inset:2px;z-index:-1;background:#2b2f50}
+.cipher-guidance .cipher-tail{fill:#2b2f50;stroke:#c9b6ef;stroke-width:1.5}
+.cipher-bubble header{display:flex;align-items:start;gap:12px;justify-content:space-between;margin-bottom:14px}
+.cipher-bubble h2{font-size:17px;line-height:1.35;letter-spacing:0}
+.cipher-bubble header>span{flex-shrink:0;font-size:10px;letter-spacing:.04em;font-variant-numeric:tabular-nums;padding:4px 6px;background:#433957;color:#e3ccff;border:1px solid #7e6c98}
+.cipher-bubble p{font-size:15px;line-height:1.6;color:#e6e0ef;max-height:calc(100dvh - 180px);overflow:auto}
+.cipher-bubble footer{display:flex;align-items:center;gap:12px;border-top:1px solid #625975;margin-top:18px;padding-top:12px;font-size:12px;flex-wrap:wrap}
+.cipher-bubble footer strong{color:#e0c5ff;font-size:12px}
+.cipher-dots{display:flex;gap:5px;margin-right:auto}
+.cipher-dots i{width:5px;height:5px;border:1px solid #ac99ca;border-radius:50%}
+.cipher-dots i[data-current=true]{background:#d9b8ff}
+button.cipher-link{border:0;border-image:none;background:none;padding:4px 0;min-height:28px;color:#e1c7ff;font-size:12px}
+button.cipher-link:disabled{opacity:.35;background:none}
+@keyframes cipher-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){.cipher-character{animation:none}.cipher-position{transition:none}}
+
+.cipher-character::before,.cipher-character::after,.cipher-link::before,.cipher-link::after{display:none}
+
+.cipher-welcome{padding:24px 26px 25px}
+.cipher-welcome h2{font-size:20px;line-height:1.35;color:#f7f4ff}
+.cipher-welcome p{font-size:16px;line-height:1.6}
+.cipher-welcome .welcome-tail{position:absolute;width:34px;height:31px;left:9px;bottom:-24px;background:#c9b6ef;clip-path:polygon(40% 0,100% 0,0 100%);z-index:-2}
+.cipher-welcome .welcome-tail:after{content:"";position:absolute;inset:2px;background:#2b2f50;clip-path:polygon(42% 0,100% 0,0 100%)}
+@media(max-width:759px){.cipher-welcome{position:relative!important;left:auto!important;top:auto!important;width:calc(100% - 144px)!important;min-width:200px;margin:0 120px 24px 16px;padding:20px}.cipher-welcome h2{font-size:17px}.cipher-welcome p{font-size:14px}.cipher-welcome .welcome-tail{left:auto;right:-20px;bottom:20px;transform:rotate(-90deg)}}
+
+.cipher-sprite:has(canvas[data-ready=true]) img{visibility:hidden}

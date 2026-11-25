@@ -1,43 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const cookieName = "__Host-securefin-session";
+import { cookieName, gateway as api, noStore, reject as failure, sameOrigin, upstreamError } from "../../gateway";
 const cookie = { httpOnly: true, secure: true, sameSite: "strict", path: "/" } as const;
-const noStore = { "Cache-Control": "no-store" };
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-
-function failure(status: number) {
-  return NextResponse.json({ error: { status } }, { status, headers: noStore });
-}
-
-function origin(value: string | undefined) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    const local = (process.env.APP_ENV === "local" || process.env.APP_ENV === "test") &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    return value === url.origin && (url.protocol === "https:" || (local && url.protocol === "http:"))
-      ? url.origin : null;
-  } catch {
-    return null;
-  }
-}
-
-function sameOrigin(request: NextRequest) {
-  const expected = origin(process.env.SECUREFIN_WEB_ORIGIN);
-  return expected !== null && request.headers.get("origin") === expected;
-}
-
-async function api(path: string, init: RequestInit) {
-  const upstream = origin(process.env.SECUREFIN_API_ORIGIN);
-  if (!upstream) throw new Error("SecureFin API origin is unavailable");
-  return fetch(upstream + path, {
-    ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
-  });
-}
-
-function apiError(status: number) {
-  return failure([400, 401, 403, 422, 429].includes(status) ? status : 503);
-}
 
 async function readProof(request: NextRequest) {
   const reader = request.body?.getReader();
@@ -79,7 +44,7 @@ export async function POST(request: NextRequest) {
     const upstream = await api("/v1/auth/session/exchange", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(proof),
     });
-    if (!upstream.ok) return apiError(upstream.status);
+    if (!upstream.ok) return upstreamError(upstream);
     const { data } = await upstream.json();
     const token = data?.token;
     if (typeof token !== "string" || token.length > 4096 || !jwt.test(token) ||
@@ -99,12 +64,12 @@ export async function GET(request: NextRequest) {
   if (!token || !jwt.test(token) || token.length > 4096) return failure(401);
   try {
     const upstream = await api("/v1/me", { headers: { Authorization: `Bearer ${token}` } });
-    if (!upstream.ok) return apiError(upstream.status);
+    if (!upstream.ok) return upstreamError(upstream);
     const { data } = await upstream.json();
-    const { id, email, full_name, email_verified } = data;
+    const { id, email, full_name, email_verified, role } = data;
     if (typeof id !== "string" || typeof email !== "string" || typeof full_name !== "string" ||
-        typeof email_verified !== "boolean") return failure(503);
-    return NextResponse.json({ data: { id, email, full_name, email_verified } }, { headers: noStore });
+        typeof email_verified !== "boolean" || !["Customer", "Support_Staff", "System_Admin"].includes(role)) return failure(503);
+    return NextResponse.json({ data: { id, email, full_name, email_verified, role } }, { headers: noStore });
   } catch {
     return failure(503);
   }
@@ -116,7 +81,7 @@ export async function DELETE(request: NextRequest) {
   if (token && token.length <= 4096 && jwt.test(token)) {
     try {
       const upstream = await api("/v1/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-      if (!upstream.ok) return apiError(upstream.status);
+      if (!upstream.ok) return upstreamError(upstream);
     } catch {
       return failure(503);
     }

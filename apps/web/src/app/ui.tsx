@@ -1,21 +1,49 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useTourAnchor } from "./cipher/cipher";
+import { Modal } from "./modal";
 
 export function Brand() {
-  return <Link className="brand" href="/"><span className="mark" aria-hidden="true" />SecureFin</Link>;
+  const anchor = useTourAnchor<HTMLAnchorElement>("brand.logo");
+  return <Link ref={anchor} className="brand" href="/" aria-label="SecureFin home"><span className="brand-symbol" aria-hidden="true" /><span>SECUREFIN</span></Link>;
+}
+
+export function HeaderDivider() {
+  return <div className="header-divider" aria-hidden="true"><span /><i /><span /></div>;
+}
+
+const subscribe = () => () => {};
+function AuthHeader() {
+  const [help, setHelp] = useState<"Security" | "Support">();
+  const secure = useSyncExternalStore(subscribe, () => location.protocol === "https:", () => false);
+  return <><header className="topbar"><Brand /><HeaderDivider /><nav className="header-links" aria-label="Information">
+    <button className="header-link" onClick={() => setHelp("Security")}>Security</button><button className="header-link" onClick={() => setHelp("Support")}>Support</button>
+    <span className="connection-status"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3" /></svg>{secure ? "Secure connection" : "Local preview"}</span>
+  </nav></header>
+    {help && <Modal title={help} close={() => setHelp(undefined)}>{help === "Security" ?
+      <p>Password verification, multi-factor authentication and session controls protect account access.</p> :
+      <div className="stack"><Link href="/forgot-password" onClick={() => setHelp(undefined)}>Reset a forgotten password</Link><Link href="/login" onClick={() => setHelp(undefined)}>Sign in with an authenticator or recovery code</Link></div>}
+      <div className="actions"><button onClick={() => setHelp(undefined)}>Close</button></div></Modal>}
+  </>;
 }
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return <div className="auth-layout">
-    <aside className="auth-intro"><Brand /><h2>Secure access to your account</h2><p>SecureFin demonstration environment</p></aside>
+    <AuthHeader />
     <main id="main" className="auth-main"><div className="auth-form stack">{children}</div></main>
+    <footer className="auth-footer">SecureFin · User Authentication &amp; Authorisation</footer>
   </div>;
 }
 
 export function Shell({ workspace, links, children }: { workspace: string; links: [string, string][]; children: ReactNode }) {
+  const path = usePathname();
   return <div className="shell">
-    <aside className="sidebar"><Brand /><nav aria-label={workspace}>
-      {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+    <header className="topbar"><Brand /><span className="topbar-note">{workspace}</span><HeaderDivider /></header>
+    <aside className="sidebar"><nav aria-label={workspace}>
+      {links.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
     </nav></aside>
     <main id="main" className="shell-main"><header><span className="badge">{workspace}</span></header>{children}</main>
   </div>;
