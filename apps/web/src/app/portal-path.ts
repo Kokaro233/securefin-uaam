@@ -10,6 +10,7 @@ export function target(method: string, path: string[]) {
   }
   if (section === "admin") {
     if (method === "GET" && path.length === 2 && ["users","audit-events"].includes(resource)) return "/v1/admin/" + resource;
+    if (method === "GET" && resource === "audit-events" && path.length === 3 && uuid.test(id)) return "/v1/admin/audit-events/" + id;
     if (resource !== "users" || !uuid.test(id)) return null;
     const base = "/v1/admin/users/" + id;
     if (method === "GET" && path.length === 3) return base;
@@ -29,3 +30,15 @@ export function target(method: string, path: string[]) {
   return null;
 }
 
+
+export function allowedQuery(path: string, input: URLSearchParams) {
+  const keys = path === "/v1/admin/users" ? ["page", "size", "email", "role", "status"]
+    : path === "/v1/admin/audit-events" ? ["page", "size", "request_id"]
+    : path === "/v1/staff/customers" ? ["page", "size"] : [];
+  const result = new URLSearchParams();
+  for (const key of keys) {
+    const value = input.get(key);
+    if (value !== null) result.set(key, value);
+  }
+  return result;
+}

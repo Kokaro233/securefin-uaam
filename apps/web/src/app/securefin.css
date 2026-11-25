@@ -209,3 +209,23 @@ button.text-button:before,button.text-button:after{display:none}
 .verification-resend button{min-height:40px;padding:9px 12px;font-size:12px}
 .verification-resend small{font-size:12px;line-height:1.6}
 
+.management-heading{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.management-columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(270px,1fr);gap:32px;align-items:start}
+.management-columns:has(>section:only-child){grid-template-columns:1fr}
+.management-filters{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.management-filters>label{flex:1;min-width:160px}
+.identity-heading{display:flex;align-items:center;gap:20px}
+.identity-heading img{object-fit:contain;image-rendering:pixelated}
+.identity-details{padding:22px;background:#292c4b9c}
+.identity-fields{margin:0;display:grid;gap:0}
+.identity-fields>div{display:flex;justify-content:space-between;gap:18px;padding:12px 0;border-bottom:1px solid #8375a559}
+.identity-fields dt{color:var(--muted)}
+.identity-fields dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0}
+.management-tabs{display:flex;gap:28px;border-bottom:1px solid var(--line);padding:0 8px 10px}
+.management-tabs a{padding:8px;text-decoration:none}
+.management-tabs a[aria-current=page]{color:#fff;box-shadow:0 3px #c8acef}
+@media(max-width:1100px){.management-columns{grid-template-columns:1fr}.management-tabs{gap:10px;flex-wrap:wrap}}
+
+.management-columns td small{display:block;overflow-wrap:anywhere}
+.management-columns td code{font-size:12px;overflow-wrap:anywhere}
+.management-columns td .text-button{padding:6px 0;text-align:left;justify-content:flex-start}

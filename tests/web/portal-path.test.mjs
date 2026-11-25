@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { target } from "../../apps/web/src/app/portal-path.ts";
+import { allowedQuery, target } from "../../apps/web/src/app/portal-path.ts";
 
 const id = "11111111-2222-4333-8444-555555555555";
 test("own security operations have explicit method and path allowlists", () => {
@@ -25,4 +25,13 @@ test("read routes cannot become writes and sensitive writes cannot become reads"
   assert.equal(target("GET", ["me", "recovery-codes", "regenerate"]), null);
   assert.equal(target("PATCH", ["admin", "users", id, "role"]), "/v1/admin/users/" + id + "/role");
   assert.equal(target("POST", ["admin", "users", id, "role"]), null);
+});
+
+test("audit detail is read-only and query fields stay within their own endpoint", () => {
+  assert.equal(target("GET", ["admin", "audit-events", id]), "/v1/admin/audit-events/" + id);
+  for (const method of ["POST", "PATCH", "DELETE"]) assert.equal(target(method, ["admin", "audit-events", id]), null);
+  const query = new URLSearchParams("email=a%40example.com&role=Customer&status=ACTIVE&page=2&request_id=x&token=secret&owner_id=x");
+  assert.equal(allowedQuery("/v1/admin/users", query).toString(), "page=2&email=a%40example.com&role=Customer&status=ACTIVE");
+  assert.equal(allowedQuery("/v1/staff/customers", query).toString(), "page=2");
+  assert.equal(allowedQuery("/v1/admin/audit-events/" + id, query).toString(), "");
 });
