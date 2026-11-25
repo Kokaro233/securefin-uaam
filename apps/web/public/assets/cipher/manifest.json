@@ -1,0 +1,2093 @@
+{
+  "version": 1,
+  "master": {
+    "path": "CipherMS.png",
+    "sha256": "4ae4b91846b001e26318f91d43a0cfbce1edcb3dfd97043f83086bbbe733a807",
+    "size": [
+      1312,
+      1199
+    ],
+    "alpha": "original RGBA, unchanged",
+    "anchor": [
+      656,
+      895
+    ]
+  },
+  "runtime": "lossless RGBA delta PNGs over the original master",
+  "gif": {
+    "alpha_threshold": 128,
+    "palette": "one 255-colour master-derived palette plus transparent index",
+    "lossless_to_master": false,
+    "reason": "Master has more than 256 colours and semi-transparent pixels; web playback uses lossless RGBA PNG frames."
+  },
+  "actions": [
+    {
+      "id": "G01",
+      "name": "idle",
+      "gif": "idle.gif",
+      "frame_count": 36,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2880,
+      "loop": true,
+      "frames": [
+        null,
+        null,
+        null,
+        {
+          "path": "frames/G01/0003.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0004.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0005.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0006.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0007.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0008.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0009.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0010.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0011.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0012.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0013.png",
+          "rect": [
+            425,
+            382,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0014.png",
+          "rect": [
+            425,
+            382,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0015.png",
+          "rect": [
+            425,
+            382,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0016.png",
+          "rect": [
+            425,
+            382,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0017.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0018.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0019.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0020.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0021.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0022.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0023.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0024.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0025.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0026.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0027.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0028.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0029.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0030.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0031.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G01/0032.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        null,
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G01",
+      "source_sheet": "art/cipher/G01-sheet.png"
+    },
+    {
+      "id": "G02",
+      "name": "greet",
+      "gif": "greet.gif",
+      "frame_count": 25,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2000,
+      "loop": false,
+      "frames": [
+        null,
+        null,
+        {
+          "path": "frames/G02/0002.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0003.png",
+          "rect": [
+            749,
+            622,
+            873,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0004.png",
+          "rect": [
+            749,
+            603,
+            875,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0005.png",
+          "rect": [
+            749,
+            560,
+            876,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0006.png",
+          "rect": [
+            749,
+            528,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0007.png",
+          "rect": [
+            749,
+            527,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0008.png",
+          "rect": [
+            749,
+            521,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0009.png",
+          "rect": [
+            749,
+            526,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0010.png",
+          "rect": [
+            749,
+            522,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0011.png",
+          "rect": [
+            749,
+            520,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0012.png",
+          "rect": [
+            749,
+            528,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0013.png",
+          "rect": [
+            749,
+            522,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0014.png",
+          "rect": [
+            749,
+            523,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0015.png",
+          "rect": [
+            749,
+            525,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0016.png",
+          "rect": [
+            749,
+            523,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0017.png",
+          "rect": [
+            749,
+            546,
+            869,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0018.png",
+          "rect": [
+            749,
+            577,
+            879,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0019.png",
+          "rect": [
+            749,
+            602,
+            876,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0020.png",
+          "rect": [
+            749,
+            620,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0021.png",
+          "rect": [
+            749,
+            625,
+            865,
+            738
+          ]
+        },
+        {
+          "path": "frames/G02/0022.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G02",
+      "source_sheet": "art/cipher/G02-sheet.png"
+    },
+    {
+      "id": "G03",
+      "name": "explain",
+      "gif": "explain.gif",
+      "frame_count": 30,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2400,
+      "loop": true,
+      "frames": [
+        null,
+        null,
+        null,
+        {
+          "path": "frames/G03/0003.png",
+          "rect": [
+            749,
+            626,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0004.png",
+          "rect": [
+            749,
+            622,
+            873,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0005.png",
+          "rect": [
+            707,
+            476,
+            871,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0006.png",
+          "rect": [
+            707,
+            476,
+            882,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0007.png",
+          "rect": [
+            707,
+            476,
+            884,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0008.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0009.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0010.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0011.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0012.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0013.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0014.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0015.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0016.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0017.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0018.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0019.png",
+          "rect": [
+            707,
+            476,
+            884,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0020.png",
+          "rect": [
+            707,
+            476,
+            884,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0021.png",
+          "rect": [
+            707,
+            476,
+            883,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0022.png",
+          "rect": [
+            707,
+            476,
+            878,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0023.png",
+          "rect": [
+            707,
+            476,
+            870,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0024.png",
+          "rect": [
+            749,
+            622,
+            877,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0025.png",
+          "rect": [
+            749,
+            625,
+            865,
+            738
+          ]
+        },
+        {
+          "path": "frames/G03/0026.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        null,
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G03",
+      "source_sheet": "art/cipher/G03-sheet.png"
+    },
+    {
+      "id": "G04",
+      "name": "verify",
+      "gif": "verify.gif",
+      "frame_count": 25,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2000,
+      "loop": true,
+      "frames": [
+        null,
+        null,
+        {
+          "path": "frames/G04/0002.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0003.png",
+          "rect": [
+            749,
+            582,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0004.png",
+          "rect": [
+            749,
+            581,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0005.png",
+          "rect": [
+            749,
+            579,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0006.png",
+          "rect": [
+            749,
+            577,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0007.png",
+          "rect": [
+            749,
+            574,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0008.png",
+          "rect": [
+            749,
+            573,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0009.png",
+          "rect": [
+            749,
+            572,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0010.png",
+          "rect": [
+            749,
+            573,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0011.png",
+          "rect": [
+            749,
+            574,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0012.png",
+          "rect": [
+            749,
+            577,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0013.png",
+          "rect": [
+            749,
+            579,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0014.png",
+          "rect": [
+            749,
+            581,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0015.png",
+          "rect": [
+            749,
+            582,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0016.png",
+          "rect": [
+            749,
+            581,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0017.png",
+          "rect": [
+            749,
+            579,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0018.png",
+          "rect": [
+            749,
+            577,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0019.png",
+          "rect": [
+            749,
+            575,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0020.png",
+          "rect": [
+            749,
+            573,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0021.png",
+          "rect": [
+            749,
+            572,
+            1073,
+            738
+          ]
+        },
+        {
+          "path": "frames/G04/0022.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G04",
+      "source_sheet": "art/cipher/G04-sheet.png"
+    },
+    {
+      "id": "G05",
+      "name": "success",
+      "gif": "success.gif",
+      "frame_count": 25,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2000,
+      "loop": false,
+      "frames": [
+        null,
+        null,
+        {
+          "path": "frames/G05/0002.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0003.png",
+          "rect": [
+            749,
+            447,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0004.png",
+          "rect": [
+            749,
+            444,
+            1037,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0005.png",
+          "rect": [
+            749,
+            439,
+            1041,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0006.png",
+          "rect": [
+            749,
+            435,
+            1041,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0007.png",
+          "rect": [
+            749,
+            436,
+            1041,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0008.png",
+          "rect": [
+            749,
+            437,
+            1041,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0009.png",
+          "rect": [
+            749,
+            436,
+            1043,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0010.png",
+          "rect": [
+            749,
+            434,
+            1047,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0011.png",
+          "rect": [
+            749,
+            429,
+            1049,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0012.png",
+          "rect": [
+            749,
+            425,
+            1049,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0013.png",
+          "rect": [
+            749,
+            421,
+            1047,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0014.png",
+          "rect": [
+            749,
+            417,
+            1045,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0015.png",
+          "rect": [
+            749,
+            416,
+            1043,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0016.png",
+          "rect": [
+            749,
+            419,
+            1041,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0017.png",
+          "rect": [
+            749,
+            423,
+            1039,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0018.png",
+          "rect": [
+            749,
+            428,
+            1039,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0019.png",
+          "rect": [
+            749,
+            432,
+            1037,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0020.png",
+          "rect": [
+            749,
+            436,
+            1035,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0021.png",
+          "rect": [
+            749,
+            441,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G05/0022.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G05",
+      "source_sheet": "art/cipher/G05-sheet.png"
+    },
+    {
+      "id": "G06",
+      "name": "warning",
+      "gif": "warning.gif",
+      "frame_count": 24,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 1920,
+      "loop": false,
+      "frames": [
+        null,
+        null,
+        {
+          "path": "frames/G06/0002.png",
+          "rect": [
+            749,
+            463,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0003.png",
+          "rect": [
+            749,
+            463,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0004.png",
+          "rect": [
+            749,
+            463,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0005.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0006.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0007.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0008.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0009.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0010.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0011.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0012.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0013.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0014.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0015.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0016.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0017.png",
+          "rect": [
+            614,
+            367,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0018.png",
+          "rect": [
+            749,
+            463,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0019.png",
+          "rect": [
+            749,
+            463,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0020.png",
+          "rect": [
+            749,
+            463,
+            1033,
+            738
+          ]
+        },
+        {
+          "path": "frames/G06/0021.png",
+          "rect": [
+            749,
+            627,
+            864,
+            738
+          ]
+        },
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G06",
+      "source_sheet": "art/cipher/G06-sheet.png"
+    },
+    {
+      "id": "G07",
+      "name": "shield",
+      "gif": "shield.gif",
+      "frame_count": 30,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2400,
+      "loop": false,
+      "frames": [
+        null,
+        null,
+        null,
+        {
+          "path": "frames/G07/0003.png",
+          "rect": [
+            749,
+            450,
+            1025,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0004.png",
+          "rect": [
+            749,
+            445,
+            1029,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0005.png",
+          "rect": [
+            749,
+            437,
+            1035,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0006.png",
+          "rect": [
+            749,
+            429,
+            1041,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0007.png",
+          "rect": [
+            749,
+            422,
+            1046,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0008.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0009.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0010.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0011.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0012.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0013.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0014.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0015.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0016.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0017.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0018.png",
+          "rect": [
+            749,
+            419,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0019.png",
+          "rect": [
+            749,
+            420,
+            1048,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0020.png",
+          "rect": [
+            749,
+            422,
+            1046,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0021.png",
+          "rect": [
+            749,
+            427,
+            1042,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0022.png",
+          "rect": [
+            749,
+            432,
+            1038,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0023.png",
+          "rect": [
+            749,
+            438,
+            1034,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0024.png",
+          "rect": [
+            749,
+            444,
+            1030,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0025.png",
+          "rect": [
+            749,
+            448,
+            1026,
+            738
+          ]
+        },
+        {
+          "path": "frames/G07/0026.png",
+          "rect": [
+            749,
+            451,
+            1024,
+            738
+          ]
+        },
+        null,
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G07",
+      "source_sheet": "art/cipher/G07-sheet.png"
+    },
+    {
+      "id": "G08",
+      "name": "ended",
+      "gif": "ended.gif",
+      "frame_count": 31,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "total_ms": 2480,
+      "loop": false,
+      "frames": [
+        null,
+        null,
+        {
+          "path": "frames/G08/0002.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0003.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0004.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0005.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0006.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0007.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0008.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0009.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0010.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0011.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0012.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0013.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0014.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0015.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0016.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0017.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0018.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0019.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0020.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0021.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0022.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0023.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0024.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0025.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0026.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0027.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        {
+          "path": "frames/G08/0028.png",
+          "rect": [
+            425,
+            799,
+            1010,
+            978
+          ]
+        },
+        null,
+        null
+      ],
+      "source_frames": "art/cipher/frames/G08",
+      "source_sheet": "art/cipher/G08-sheet.png"
+    }
+  ]
+}
