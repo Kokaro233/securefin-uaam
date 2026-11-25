@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { cookieName, forward, readJson, reject, sameOrigin } from "../../../gateway";
 
-import { target } from "../../../portal-path";
+import { allowedQuery, target } from "../../../portal-path";
 
 async function handle(request: NextRequest, { params }: RouteContext<"/api/portal/[...path]">) {
   if (request.method !== "GET" && !sameOrigin(request)) return reject(403);
@@ -13,13 +13,7 @@ async function handle(request: NextRequest, { params }: RouteContext<"/api/porta
   const needsBody = request.method === "POST" || request.method === "PATCH";
   const body = needsBody ? await readJson(request) : undefined;
   if (needsBody && (!body || typeof body !== "object" || Array.isArray(body))) return reject(422);
-  const query = new URLSearchParams();
-  if (request.method === "GET" && ["/v1/staff/customers","/v1/admin/users","/v1/admin/audit-events"].includes(path)) {
-    for (const key of ["page","size","request_id"]) {
-      const value = request.nextUrl.searchParams.get(key);
-      if (value !== null) query.set(key, value);
-    }
-  }
+  const query = request.method === "GET" ? allowedQuery(path, request.nextUrl.searchParams) : new URLSearchParams();
   return forward(query.size ? path + "?" + query : path, {
     method: request.method, headers, body: needsBody ? JSON.stringify(body) : undefined,
   });
