@@ -248,3 +248,5 @@ button.account-trigger:before,button.account-trigger:after{display:none}
 @media(max-width:520px){.shell .header-links{display:none}.shell .header-divider{display:none}.shell .account-trigger{margin-left:auto}.shell .brand{width:auto}}
 .shell>.topbar{position:sticky;top:0}
 .shell>.sidebar{position:sticky;top:64px;align-self:start;height:calc(100dvh - 64px)}
+
+.experience-options{display:grid;grid-template-columns:1fr 1fr;gap:16px}.experience-options label{position:relative;display:flex;flex-direction:column;align-items:center;padding:20px 14px;border:1px solid #8b7ba5;text-align:center;background:#272a46;cursor:pointer}.experience-options label[data-selected=true]{border-color:#d2b4ff;background:#493963}.experience-options input{position:absolute;top:10px;right:10px;width:18px;height:18px;min-height:0}.experience-options img{object-fit:contain}.experience-options span{font-weight:400;font-size:13px}.demo-badge{font-size:10px;color:#dac1ff;white-space:nowrap;letter-spacing:.08em}.demo-badge:empty{display:none}@media(max-width:520px){.experience-options{grid-template-columns:1fr}.demo-badge{font-size:8px}}

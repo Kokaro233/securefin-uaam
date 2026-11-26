@@ -13,7 +13,7 @@ import { useTourAnchor, useTourScene } from "../cipher/cipher";
 import { activityScene, methodsScene, sessionsScene } from "../cipher/security-scenes";
 
 type Tab = "sign-in-methods" | "sessions" | "activity";
-type Summary = { email_verified: boolean; mfa_enabled: boolean; google_linked: boolean; active_sessions: number; google_available: boolean; mfa_replacement_available: boolean; recovery_regeneration_available: boolean };
+type Summary = { email_verified: boolean; mfa_enabled: boolean; google_linked: boolean; active_sessions: number; google_available: boolean; mfa_replacement_available: boolean; recovery_regeneration_available: boolean; demo?: boolean; authentication_scope?: string };
 type Session = { id: string; issued_at: number; expires_at: number; current: boolean };
 type SecurityEvent = { event_type: string; result: string; occurred_at: string };
 type Data = Summary | Session[] | SecurityEvent[];
@@ -21,10 +21,10 @@ const paths = { "sign-in-methods": "security-summary", sessions: "sessions", act
 const time = (value: string | number) => new Date(typeof value === "number" ? value * 1000 : value).toLocaleString();
 
 export function SecurityPanel({ tab = "sign-in-methods" }: { tab?: Tab }) {
-  return <Portal>{({ person }) => <Panel key={person.id + tab} person={person} tab={tab} />}</Portal>;
+  return <Portal>{({ person, mode }) => <Panel key={person.id + tab} person={person} tab={tab} demo={mode === "demo"} />}</Portal>;
 }
 
-function Panel({ person, tab }: { person: Person; tab: Tab }) {
+function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean }) {
   const router = useRouter();
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ revision: number; data?: Data; error?: string }>();
@@ -43,9 +43,11 @@ function Panel({ person, tab }: { person: Person; tab: Tab }) {
   const scene = useMemo(() => {
     if (!data) return undefined;
     const base = tab === "sign-in-methods" ? methodsScene : tab === "sessions" ? sessionsScene : activityScene;
+    if (tab === "activity" && demo) return { ...base, dialogues: [...base.dialogues.map((dialogue) => ({ ...dialogue, kind: "read" as const })),
+      { id: "switch-staff", title: "Switch demo account", body: "That wraps up the customer section! Click the avatar at the top right and switch to Ethan to see what staff can view.", anchor: "portal.avatar", action: "G03", kind: "act" as const }] };
     if (tab !== "sessions" || !Array.isArray(data) || (data as Session[]).some((session) => !session.current)) return base;
     return { ...base, dialogues: base.dialogues.map((dialogue) => dialogue.id === "05B" ? { ...dialogue, body: "You're only signed in here right now. If another session appears, you can review and revoke it from this list." } : dialogue) };
-  }, [data, tab]);
+  }, [data, tab, demo]);
   useTourScene(scene);
 
   useEffect(() => {
@@ -109,7 +111,7 @@ function Panel({ person, tab }: { person: Person; tab: Tab }) {
       <section className="security-illustration"><Image src="/assets/pixel/shield-lock.png" width={230} height={280} alt="" />
         <h2>Your security methods</h2><p>Multiple layers of protection</p><span className="art-accent" aria-hidden="true" /></section>
       <section ref={methodsAnchor} className="security-methods" aria-label="Sign-in methods">
-        <Method icon="key" title="Password" description="Manage your account password." status="Configured" positive><button className="text-button" onClick={() => setAction("password")}>Change password →</button></Method>
+        <Method icon="key" title="Password" description="Manage your account password." status="Configured" positive><button className="text-button" disabled={summary.demo} onClick={() => setAction("password")}>Change password →</button></Method>
         <Method icon="authenticator" title="Authenticator app" description="Time-based one-time passwords." status={summary.mfa_enabled ? "Enabled" : "Not set up"} positive={summary.mfa_enabled}>
           <button className="text-button" disabled title="Authenticator replacement is not available">Manage →</button>
         </Method>
@@ -119,6 +121,7 @@ function Panel({ person, tab }: { person: Person; tab: Tab }) {
         <div ref={recoveryAnchor}><Method icon="recovery-codes" title="Recovery codes" description="Backup access to your account." status="Backup codes">
           <button className="text-button" disabled={!summary.recovery_regeneration_available} onClick={() => setAction("recovery")}>Manage →</button>
         </Method></div>
+        {summary.demo && <p className="method-note">Demo Mode · Authentication was completed on the real account. Manage personal credentials in Normal Mode.</p>}
         <p className="method-note">{person.email} · {summary.email_verified ? "Verified" : "Pending"}</p>
       </section>
     </div>}

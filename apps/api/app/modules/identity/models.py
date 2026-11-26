@@ -170,3 +170,13 @@ class MailJob(Base):
     attempts: Mapped[int] = mapped_column(server_default=text("0"))
     lease_id: Mapped[UUID | None]
     lease_until: Mapped[datetime | None]
+
+
+class DemoSandbox(Base):
+    __tablename__ = "demo_sandboxes"
+    __table_args__ = (UniqueConstraint("owner_user_id", name="uq_demo_sandbox_owner"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    state: Mapped[dict] = mapped_column(JSONB)

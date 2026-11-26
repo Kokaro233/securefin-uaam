@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { cookieName, gateway as api, noStore, reject as failure, sameOrigin, upstreamError } from "../../gateway";
+import { demoCookie, experienceCookie } from "../../experience-state";
 const cookie = { httpOnly: true, secure: true, sameSite: "strict", path: "/" } as const;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
@@ -88,5 +89,7 @@ export async function DELETE(request: NextRequest) {
   }
   const response = new NextResponse(null, { status: 204, headers: noStore });
   response.cookies.set(cookieName, "", { ...cookie, maxAge: 0 });
+  response.cookies.set(demoCookie, "", { ...cookie, maxAge: 0 });
+  response.cookies.set(experienceCookie, "", { ...cookie, maxAge: 0 });
   return response;
 }

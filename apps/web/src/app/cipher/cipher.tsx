@@ -7,7 +7,7 @@ import { CipherSprite } from "./sprite";
 import type { Scene } from "./dialogues";
 import "./cipher.css";
 
-type TourContext = { kind: "Customer" | "Support" | "Administration" };
+type TourContext = { mode?: "normal" | "demo"; kind: "Customer" | "Support" | "Administration" };
 type Registry = { context: (value: TourContext) => () => void; anchor: (id: string, node: HTMLElement | null) => void; scene: (value: Scene) => () => void };
 const Context = createContext<Registry | null>(null);
 export function useTourAnchor<T extends HTMLElement = HTMLElement>(id: string) {
@@ -19,9 +19,9 @@ export function useTourScene(scene: Scene | undefined) {
   useEffect(() => scene ? registry?.scene(scene) : undefined, [registry, scene]);
 }
 
-export function useTourContext(kind: TourContext["kind"] | undefined) {
+export function useTourContext(kind: TourContext["kind"] | undefined, mode?: TourContext["mode"]) {
   const registry = useContext(Context);
-  useEffect(() => kind ? registry?.context({ kind }) : undefined, [registry, kind]);
+  useEffect(() => kind ? registry?.context({ kind, mode }) : undefined, [registry, kind, mode]);
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -93,7 +93,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
   }), []);
   const index = scene?.id === progress.scene ? progress.index : 0;
   const dialogue = scene?.dialogues[index];
-  const total = context?.kind === "Customer" && scene?.step && scene.step >= 3 && scene.step <= 7 ? 7 : 10;
+  const total = context?.mode !== "demo" && context?.kind === "Customer" && scene?.step && scene.step >= 3 && scene.step <= 7 ? 7 : 10;
   const active = enabled && !!dialogue && !modalOpen && !confirm;
   const welcome = (!!scene?.welcome || ["sign-in", "register", "set-password"].includes(scene?.id ?? "")) && !enabled && !modalOpen && !confirm;
   useLayoutEffect(() => {
@@ -122,6 +122,11 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) { setEnabled(false); setProgress({ scene: "", index: 0 }); }
     }
     window.addEventListener("keydown", escape); return () => window.removeEventListener("keydown", escape);
+  }, []);
+  useEffect(() => {
+    const start = () => { setEnabled(true); setConfirm(false); setProgress({ scene: "", index: 0 }); };
+    window.addEventListener("securefin:start-tour", start);
+    return () => window.removeEventListener("securefin:start-tour", start);
   }, []);
   function end() { setEnabled(false); setConfirm(false); setProgress({ scene: "", index: 0 }); }
   return <Context.Provider value={registry}>{children}{position && createPortal(<>
@@ -158,7 +163,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       <p>{enabled ? "Continue exploring, or finish the tour here." : "Hi! Want me to show you around and explain how SecureFin keeps your account protected?"}</p>
       {!scene && <p className="muted">Guidance for this page will be available as its controls are connected.</p>}
       <div className="actions"><button className="secondary" type="button" onClick={enabled ? end : () => setConfirm(false)}>{enabled ? "End tour" : "Not now"}</button>
-        <button type="button" disabled={!scene} onClick={() => { setEnabled(true); setConfirm(false); }}>{enabled ? "Continue tour" : "Start tour →"}</button></div>
+        <button type="button" disabled={!scene} onClick={() => { if (context && !enabled) { setConfirm(false); window.dispatchEvent(new CustomEvent("securefin:choose-experience", { detail: { tour: true } })); } else { setEnabled(true); setConfirm(false); } }}>{enabled ? "Continue tour" : "Start tour →"}</button></div>
     </Modal>}
   </>, document.body)}</Context.Provider>;
 }
