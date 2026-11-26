@@ -57,7 +57,7 @@ fi
 "${docker_cmd[@]}" exec "$pg" createdb -U postgres -O securefin_migration securefin_restore_test
 "${docker_cmd[@]}" exec "$pg" pg_dump -U postgres -d "$db" --format=custom \
     | "${docker_cmd[@]}" exec -i "$pg" pg_restore -U postgres -d securefin_restore_test --exit-on-error
-for table in users email_challenges mfa_credentials mfa_recovery_codes mail_jobs security_events audit_outbox; do
+for table in users email_challenges mfa_credentials mfa_recovery_codes mail_jobs security_events audit_outbox demo_sandboxes; do
     query="SELECT md5(COALESCE(string_agg(row_to_json(t)::text, ',' ORDER BY row_to_json(t)::text), '')) FROM $table t;"
     before=$("${docker_cmd[@]}" exec "$pg" psql -X -U postgres -d "$db" -Atc "$query")
     restored=$("${docker_cmd[@]}" exec "$pg" psql -X -U postgres -d securefin_restore_test -Atc "$query")

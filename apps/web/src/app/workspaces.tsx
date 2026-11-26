@@ -7,6 +7,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { ApiError, api, message } from "./client-api";
 import { Portal } from "./portal";
 import { Modal } from "./modal";
+import { LoadFailure } from "./load-failure";
 import { useTourAnchor, useTourScene } from "./cipher/cipher";
 import type { Scene } from "./cipher/dialogues";
 import { type Proof, type StepUpRequest, Reauth } from "./reauth";
@@ -27,19 +28,19 @@ type Audit = { event_id: string; request_id: string; event_type: string; result:
 type AuditDetail = Audit & { archive_checksum: string | null; version_id: string | null; retention_mode: string | null; retain_until: string | null };
 type Page<T> = { data: T[]; page: number; size: number; total: number };
 
-function useData<T>(path: string) {
+function useData<T>(path: string, revision = 0) {
   const router = useRouter();
-  const [result, setResult] = useState<{ path: string; data?: T; error?: string }>();
+  const [result, setResult] = useState<{ path: string; revision: number; data?: T; error?: unknown }>();
   useEffect(() => {
     let live = true;
-    api<T>(path).then((data) => { if (live) setResult({ path, data }); }, (failure) => {
+    api<T>(path).then((data) => { if (live) setResult({ path, revision, data }); }, (failure) => {
       if (!live) return;
       if (failure instanceof ApiError && failure.status === 401) router.replace("/session-ended");
-      else setResult({ path, error: failure instanceof ApiError && failure.status === 404 ? "No matching record." : message(failure) });
+      else setResult({ path, revision, error: failure });
     });
     return () => { live = false; };
-  }, [path, router]);
-  return result?.path === path ? result : undefined;
+  }, [path, router, revision]);
+  return result?.path === path && result.revision === revision ? result : undefined;
 }
 
 function Table({ labels, children }: { labels: string[]; children: ReactNode }) {
@@ -48,10 +49,10 @@ function Table({ labels, children }: { labels: string[]; children: ReactNode }) 
 }
 
 function Directory<T>({ path, columns, row }: { path: string; columns: string[]; row: (data: T) => ReactNode }) {
-  const [page, setPage] = useState(1);
-  const result = useData<Page<T>>(path + (path.includes("?") ? "&" : "?") + "page=" + page);
+  const [page, setPage] = useState(1), [revision, setRevision] = useState(0);
+  const result = useData<Page<T>>(path + (path.includes("?") ? "&" : "?") + "page=" + page, revision);
   if (!result) return <p role="status">Loading records…</p>;
-  if (result.error || !result.data) return <p className="error" role="alert">{result.error}</p>;
+  if (result.error || !result.data) return <LoadFailure key={revision} error={result.error} retry={() => setRevision((value) => value + 1)} />;
   const { data, total, size } = result.data;
   return <>
     {data.length ? <Table labels={columns}>{data.map(row)}</Table> : <p>No matching records.</p>}
@@ -71,7 +72,7 @@ function IdentityLookup({ initial }: { initial?: string }) {
   const [selected, setSelected] = useState(initial ?? "");
   const [revision, setRevision] = useState(0);
   const searchAnchor = useTourAnchor<HTMLFormElement>("staff.search");
-  useTourScene(staffScene);
+  useTourScene(selected ? undefined : staffScene);
   return <>
     <div className="management-heading"><h1>Identity Lookup</h1><span className="badge">Support Staff</span></div>
     <p className="muted">Enter a customer ID to look up permitted details. Only authorised, masked identity information is shown.</p>
@@ -81,7 +82,7 @@ function IdentityLookup({ initial }: { initial?: string }) {
           event.preventDefault(); setRevision((value) => value + 1);
           setSelected(String(new FormData(event.currentTarget).get("customer_id") ?? "").trim());
         }}><label>Customer ID<input name="customer_id" defaultValue={initial} required maxLength={36}
-          pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label><button>Search</button></form>
+          pattern="([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|CUS-[0-9]{4})" /></label><button>Search</button></form>
         <h2>Customer directory</h2>
         {selected ? <CustomerDetail key={selected + revision} id={selected} /> : <p className="muted">Search for a customer to view permitted details</p>}
       </section>
@@ -89,9 +90,14 @@ function IdentityLookup({ initial }: { initial?: string }) {
   </>;
 }
 
+const staffDetails: Scene = { id: "staff-details", step: 8, dialogues: [
+  { id: "staff-read-only", title: "Read only", body: "Staff can only view permitted, masked details. Click the avatar at the top right, then switch to Belle to see the administrator features.", anchor: "portal.avatar", action: "G07", kind: "act" },
+] };
+
 function CustomerDetail({ id }: { id: string }) {
   const result = useData<Customer>("/api/portal/staff/customers/" + id);
-  if (result?.error) return <p role="alert">{result.error}</p>;
+  useTourScene(result?.data ? staffDetails : undefined);
+  if (result?.error) return <p role="alert">{result.error instanceof ApiError && result.error.status === 404 ? "No matching record." : message(result.error)}</p>;
   if (!result?.data) return <p role="status">Loading customer…</p>;
   const customer = result.data;
   return <div className="management-columns">
@@ -118,7 +124,7 @@ export function AdminWorkspace({ section = "users", id }: { section?: string; id
 
 function AdminDirectory({ sessions }: { sessions: boolean }) {
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(""), [revision, setRevision] = useState(0);
   const searchAnchor = useTourAnchor<HTMLFormElement>("admin.search");
   useTourScene(adminScene);
   return <>
@@ -128,7 +134,7 @@ function AdminDirectory({ sessions }: { sessions: boolean }) {
       event.preventDefault();
       const query = new URLSearchParams();
       for (const [key, value] of new FormData(event.currentTarget)) if (String(value).trim()) query.set(key, String(value).trim());
-      setFilter(query.toString()); setSelected("");
+      setFilter(query.toString()); setSelected(""); setRevision((value) => value + 1);
     }}>
       <label>Email address<input name="email" type="email" maxLength={254} /></label>
       <label>Role<select name="role"><option value="">All roles</option><option>Customer</option><option value="Support_Staff">Support Staff</option><option value="System_Admin">System Admin</option></select></label>
@@ -136,29 +142,29 @@ function AdminDirectory({ sessions }: { sessions: boolean }) {
       <button>Search</button>
     </form>
     <div className="management-columns"><section className="stack"><h2>{sessions ? "User sessions" : "User directory"}</h2>
-      <Directory<User> key={filter} path={"/api/portal/admin/users" + (filter ? "?" + filter : "")}
+      <Directory<User> key={filter + revision} path={"/api/portal/admin/users" + (filter ? "?" + filter : "")}
         columns={["User", "Role", "Status"]} row={(user) => <tr key={user.id}>
           <td><button className="text-button" onClick={() => setSelected(user.id)}>{user.full_name}</button><small className="muted">{user.email}</small></td>
           <td>{user.role.replaceAll("_", " ")}</td><td>{user.status}</td></tr>} />
     </section>
-    {selected && <section className="identity-details stack"><UserDetail key={selected} id={selected} /></section>}
+    {selected && <section className="identity-details stack"><UserDetail key={selected} id={selected} changed={() => setRevision((value) => value + 1)} /></section>}
     </div>
   </>;
 }
 
 function AuditLog() {
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<string>(), [revision, setRevision] = useState(0);
   const listAnchor = useTourAnchor<HTMLDivElement>("audit.list");
   useTourScene(auditScene);
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFilter(String(new FormData(event.currentTarget).get("request_id") ?? "").trim());
+    setFilter(String(new FormData(event.currentTarget).get("request_id") ?? "").trim()); setSelected(undefined); setRevision((value) => value + 1);
   }
   return <><h2>System audit logs</h2><p className="muted">Archive status comes from the records returned by the backend.</p><form className="row" onSubmit={search}>
     <label>Request ID<input name="request_id" maxLength={36} /></label><button>Filter</button>
   </form>
-    <div ref={listAnchor}><Directory<Audit> key={filter} path={"/api/portal/admin/audit-events" + (filter ? "?request_id=" + encodeURIComponent(filter) : "")}
+    <div ref={listAnchor}><Directory<Audit> key={filter + revision} path={"/api/portal/admin/audit-events" + (filter ? "?request_id=" + encodeURIComponent(filter) : "")}
       columns={["Action","Result","Time","Archive status","Details"]} row={(entry) => <tr key={entry.event_id}>
         <td>{entry.event_type.replaceAll("_", " ")}</td><td>{entry.result}</td>
         <td>{new Date(entry.occurred_at).toLocaleString()}</td><td>{entry.archive_status}</td><td><button className="text-button" onClick={() => setSelected(entry.event_id)}>Details →</button></td></tr>} /></div>
@@ -170,7 +176,7 @@ function AuditRecord({ id, close }: { id: string; close: () => void }) {
   const result = useData<AuditDetail>("/api/portal/admin/audit-events/" + id);
   const event = result?.data;
   return <Modal title="Audit details" close={close}>
-    {result?.error ? <p role="alert">{result.error}</p> : !event ? <p role="status">Loading records…</p> : <>
+    {result?.error ? <p role="alert">{message(result.error)}</p> : !event ? <p role="status">Loading records…</p> : <>
       <Image src="/assets/pixel/audit-archive.png" width={76} height={76} alt="" />
       <dl className="identity-fields">{[
         ["Event", event.event_type], ["Result", event.result], ["Time", new Date(event.occurred_at).toLocaleString()],
@@ -186,11 +192,11 @@ function AuditRecord({ id, close }: { id: string; close: () => void }) {
 
 type Change = { field: "role" | "status" | "sessions"; value: string };
 
-function UserDetail({ id }: { id: string }) {
+function UserDetail({ id, changed }: { id: string; changed?: () => void }) {
   const result = useData<User>("/api/portal/admin/users/" + id);
   const [updated, setUpdated] = useState<User>(), [action, setAction] = useState<Change>(), [notice, setNotice] = useState("");
   const user = updated ?? result?.data;
-  if (result?.error) return <p role="alert">{result.error}</p>;
+  if (result?.error) return <p role="alert">{result.error instanceof ApiError && result.error.status === 404 ? "No matching record." : message(result.error)}</p>;
   if (!user) return <p role="status">Loading user…</p>;
 
   async function apply(proof: Proof) {
@@ -199,7 +205,7 @@ function UserDetail({ id }: { id: string }) {
     const url = "/api/portal/admin/users/" + id + (session ? "/sessions/revoke" : "/" + action.field);
     const data = await api<User>(url, session ? "POST" : "PATCH",
       { step_up: proof, ...(!session && { [action.field]: action.value }) });
-    setUpdated(data); setAction(undefined); setNotice("Change saved. Previous sessions for this account have lost access.");
+    setUpdated(data); changed?.(); setAction(undefined); setNotice("Change saved. Previous sessions for this account have lost access.");
   }
 
   return <><h2>User details</h2><div className="identity-heading"><Image src="/assets/pixel/identity-card.png" width={100} height={80} alt="" /><h3>{user.full_name}</h3></div><p>{user.email}</p><code>{user.id}</code>

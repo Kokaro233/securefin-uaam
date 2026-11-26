@@ -12,6 +12,14 @@ type Setup = { secret: string; qr_png_base64: string };
 type Body = { code?: string };
 type Send = <T>(path: string, body: Body) => Promise<T>;
 
+function SetupSteps({ current }: { current: number }) {
+  return <ol className="registration-steps" aria-label="Authenticator setup">
+    {["Scan QR code", "Confirm code", "Save recovery codes"].map((label, index) => (
+      <li key={label} aria-current={current === index + 1 ? "step" : undefined}><span>{index + 1}</span>{label}</li>
+    ))}
+  </ol>;
+}
+
 export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
   pending: Pending;
   send: Send;
@@ -72,6 +80,7 @@ export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
     <section className="stack">
       <Image className="verification-art" src="/assets/pixel/recovery-codes.png" width={76} height={76} alt="" />
       <h2>Save your recovery codes</h2>
+      <SetupSteps current={3} />
       <p ref={noticeAnchor}>Each code works once. Save them somewhere safe.</p>
       <ul className="recovery-code-grid">{codes.map((value) => <li key={value}><code>{value}</code></li>)}</ul>
       <button type="button" onClick={() => { setCodes(undefined); onEnrolled(); }}>I&apos;ve saved my codes</button>
@@ -82,6 +91,10 @@ export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
     <section className="stack">
       <Image className="verification-art" src={enrollment ? "/assets/pixel/authenticator.png" : recovery ? "/assets/pixel/recovery-codes.png" : "/assets/pixel/shield-lock.png"} width={76} height={76} alt="" />
       <h1>{enrollment ? "Set up your authenticator" : recovery ? "Use a recovery code" : "Enter your authenticator code"}</h1>
+      {enrollment && <>
+        <SetupSteps current={setup ? 2 : 1} />
+        <p className="muted">Scan the QR code with your authenticator app, then enter its six-digit code to confirm the setup. Scanning alone does not link your authenticator.</p>
+      </>}
       {!enrollment && !recovery && <p className="muted">Open the authenticator app you linked earlier and enter the six-digit code for SecureFin. This step does not send an email. If your authenticator is temporarily unavailable, use a saved recovery code.</p>}
       {error && <p role="alert">{error}</p>}
       {enrollment && !setup ? (
@@ -105,7 +118,7 @@ export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
                 autoComplete="off" maxLength={35} pattern="[0-9a-fA-F]{8}(?:\x2d[0-9a-fA-F]{8}){3}" onChange={(event) => setCode(event.target.value)} />
                 : <OtpInput value={code} change={setCode} disabled={busy} anchor={codeAnchor} />}
             </label>
-            <button ref={submitAnchor} type="submit" disabled={busy}>Verify securely</button>
+            <button ref={submitAnchor} type="submit" disabled={busy}>{enrollment ? "Confirm authenticator" : "Verify securely"}</button>
           </form>
           {!enrollment && (
             <button type="button" className="text-button" disabled={busy} onClick={() => { setRecovery(!recovery); setCode(""); setError(""); }}>

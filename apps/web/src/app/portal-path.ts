@@ -6,7 +6,7 @@ export function target(method: string, path: string[]) {
   const [section, resource, id, action, extra] = path;
   if (section === "staff" && method === "GET" && resource === "customers") {
     if (path.length === 2) return "/v1/staff/customers";
-    if (path.length === 3 && uuid.test(id)) return "/v1/staff/customers/" + id;
+    if (path.length === 3 && (uuid.test(id) || /^CUS-[0-9]{4}$/.test(id))) return "/v1/staff/customers/" + id;
   }
   if (section === "admin") {
     if (method === "GET" && path.length === 2 && ["users","audit-events"].includes(resource)) return "/v1/admin/" + resource;

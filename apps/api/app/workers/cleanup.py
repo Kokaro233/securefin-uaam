@@ -10,6 +10,7 @@ async def cleanup():
     try:
         async with database.transaction() as db:
             removed = await db.scalar(text("SELECT public.securefin_cleanup()"))
+            removed += await db.scalar(text("SELECT public.securefin_cleanup_demo()"))
         print(f"Expired authentication records removed: {removed}")
     finally:
         await database.close()

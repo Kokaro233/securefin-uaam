@@ -59,6 +59,7 @@ async def record(
     await session.execute(insert(AuditOutbox).values(
         event_id=event.event_id, payload=payload, payload_hash=digest(payload),
     ))
+    return event.event_id
 
 
 def legacy_payload(event):

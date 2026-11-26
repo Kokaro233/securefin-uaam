@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookieName, gateway, noStore, readJson, reject, sameOrigin, upstreamError } from "../../../gateway";
 import { cookieOptions, open, seal, transactionCookie, validProof } from "../../../auth-transaction";
 
+import { demoCookie, experienceCookie } from "../../../experience-state";
+
 function json(data: object) { return NextResponse.json({ data }, { headers: noStore }); }
 function clear(response: NextResponse) { response.cookies.set(transactionCookie, "", { ...cookieOptions, maxAge: 0 }); return response; }
 async function send(path: string, body: object) {
@@ -61,6 +63,8 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
     if (typeof data.token !== "string" || data.token.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(data.token) || !Number.isSafeInteger(data.expires_at) || age <= 0) return clear(reject(503));
     const result = clear(json({ status: "AUTHENTICATED" }));
     result.cookies.set(cookieName, data.token, { ...cookieOptions, maxAge: age });
+    result.cookies.set(demoCookie, "", { ...cookieOptions, maxAge: 0 });
+    result.cookies.set(experienceCookie, "", { ...cookieOptions, maxAge: 0 });
     return result;
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;

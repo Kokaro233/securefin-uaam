@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.customer import router as customer_router
+from app.api.v1.demo import router as demo_router
 from app.api.v1.errors import install_errors
 from app.api.v1.google import router as google_router
 from app.api.v1.mfa import router as mfa_router
@@ -184,4 +185,5 @@ v1.include_router(security_router)
 v1.include_router(admin_router)
 v1.include_router(step_up_router)
 v1.include_router(google_router)
+v1.include_router(demo_router)
 app.include_router(v1)

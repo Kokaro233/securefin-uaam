@@ -81,7 +81,8 @@ export function AuthForm({ initial }: { initial: Flow }) {
         setNotice(flow === "verify-email" ? "Email verified. Sign in to continue." : "Password updated. Sign in again.");
         setFlow("login");
       }
-    } catch (failure) { setError(message(failure)); if (failure instanceof ApiError && failure.retryAfter) setCooldown(failure.retryAfter); }
+    } catch (failure) { setError(flow === "login" && failure instanceof ApiError && failure.status === 401
+      ? "The account or password is incorrect." : message(failure)); if (failure instanceof ApiError && failure.retryAfter) setCooldown(failure.retryAfter); }
     finally { setBusy(false); }
   }
 
