@@ -343,9 +343,7 @@
         null,
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G01",
-      "source_sheet": "art/cipher/G01-sheet.png"
+      ]
     },
     {
       "id": "G02",
@@ -575,9 +573,7 @@
         },
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G02",
-      "source_sheet": "art/cipher/G02-sheet.png"
+      ]
     },
     {
       "id": "G03",
@@ -841,9 +837,7 @@
         null,
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G03",
-      "source_sheet": "art/cipher/G03-sheet.png"
+      ]
     },
     {
       "id": "G04",
@@ -1073,9 +1067,7 @@
         },
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G04",
-      "source_sheet": "art/cipher/G04-sheet.png"
+      ]
     },
     {
       "id": "G05",
@@ -1305,9 +1297,7 @@
         },
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G05",
-      "source_sheet": "art/cipher/G05-sheet.png"
+      ]
     },
     {
       "id": "G06",
@@ -1527,9 +1517,7 @@
         },
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G06",
-      "source_sheet": "art/cipher/G06-sheet.png"
+      ]
     },
     {
       "id": "G07",
@@ -1793,9 +1781,7 @@
         null,
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G07",
-      "source_sheet": "art/cipher/G07-sheet.png"
+      ]
     },
     {
       "id": "G08",
@@ -2085,9 +2071,7 @@
         },
         null,
         null
-      ],
-      "source_frames": "art/cipher/frames/G08",
-      "source_sheet": "art/cipher/G08-sheet.png"
+      ]
     }
   ]
 }
