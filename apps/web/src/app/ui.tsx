@@ -30,10 +30,10 @@ function AuthHeader({ profile }: { profile?: ReactNode }) {
   </>;
 }
 
-export function AuthFrame({ children }: { children: ReactNode }) {
+export function AuthFrame({ children, flow }: { children: ReactNode; flow?: string }) {
   return <div className="auth-layout">
     <AuthHeader />
-    <main id="main" className="auth-main"><div className="auth-form stack">{children}</div></main>
+    <main id="main" className="auth-main" data-route={flow}><div className="auth-form stack">{children}</div></main>
     <footer className="auth-footer">SecureFin · User Authentication &amp; Authorisation</footer>
   </div>;
 }

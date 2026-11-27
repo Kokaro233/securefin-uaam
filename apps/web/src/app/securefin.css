@@ -233,7 +233,7 @@ button.text-button:before,button.text-button:after{display:none}
 .auth-form:has(form[data-flow=login]){min-height:0;justify-content:flex-start;gap:24px}
 .auth-form:has(form[data-flow=login]) .auth-or{margin-top:6px}
 .auth-form:has(form[data-flow=login]) .auth-signup{margin-top:12px}
-@media(min-width:760px){.auth-main:has(form[data-flow=login]){padding-top:clamp(110px,16vh,200px);padding-right:13vw}}
+@media(min-width:760px){.auth-main[data-route=login],.auth-main:has(form[data-flow=login]){padding-top:clamp(110px,16vh,200px);padding-right:13vw}}
 
 .shell>.topbar{padding:0 28px;gap:24px}
 .sidebar{display:flex;flex-direction:column;gap:32px}
