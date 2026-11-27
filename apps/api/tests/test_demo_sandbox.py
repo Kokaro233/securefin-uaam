@@ -75,6 +75,9 @@ def test_demo_scope_switch_proof_and_parent_revocation(monkeypatch):
             admin = (await client.post("/v1/demo/switch", headers=staff_headers, json={"actor_id": belle["id"]})).json()["data"]
             admin_headers = a | {"x-securefin-demo-session": admin["token"]}
             assert (await client.get("/v1/demo/admin/users", headers=admin_headers)).json()["total"] == 5
+            filtered = await client.get("/v1/demo/admin/users?role=Customer&status=ACTIVE&page=1", headers=admin_headers)
+            assert filtered.status_code == 200 and all(row["role"] == "Customer" for row in filtered.json()["data"])
+            assert (await client.get("/v1/demo/admin/audit-events?request_id=" + str(uuid4()), headers=admin_headers)).json()["total"] == 0
             assert (await client.get("/v1/demo/admin/users/" + str(roots[1].id), headers=admin_headers)).status_code == 404
             assert (await client.patch("/v1/demo/admin/users/" + nat["id"] + "/role", headers=admin_headers,
                 json={"role": "Support_Staff", "step_up": {"challenge_id": str(uuid4()), "ticket": token_hex(32)}})).status_code in (403, 422)
