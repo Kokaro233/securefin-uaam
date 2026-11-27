@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!next.config.ts
+!next-env.d.ts
+!tsconfig.json
+!eslint.config.mjs
+!public/
+!public/**
+!src/
+!src/**
+**/.env*

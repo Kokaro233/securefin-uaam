@@ -15,6 +15,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--renew-local-certificate", action="store_true")
+parser.add_argument("--server-name", help="extra gateway hostname used inside a server deployment")
 options = parser.parse_args()
 output = root / ".env.ingress"
 trust = root / ".secrets" / "ingress-ca.pem"
@@ -34,12 +35,13 @@ ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name).publi
       .sign(authority, hashes.SHA256()))
 cert = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
         .issuer_name(ca_name).public_key(key.public_key()).serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(minutes=1)).not_valid_after(now + timedelta(days=7))
+        .not_valid_before(now - timedelta(minutes=1)).not_valid_after(now + timedelta(days=30 if options.server_name else 7))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(authority.public_key()), critical=False)
         .add_extension(x509.KeyUsage(True, False, True, False, False, False, False, False, False), critical=True)
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"), x509.IPAddress(ip_address("127.0.0.1"))]), critical=False)
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"), x509.IPAddress(ip_address("127.0.0.1")),
+                                                        *([x509.DNSName(options.server_name)] if options.server_name else [])]), critical=False)
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False).sign(authority, hashes.SHA256()))
 values = {"INGRESS_SERVICE_KEY": existing.get("INGRESS_SERVICE_KEY") or token_urlsafe(32),
           "INGRESS_CERT_B64": b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode(),

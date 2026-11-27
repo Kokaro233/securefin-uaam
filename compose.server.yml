@@ -1,0 +1,50 @@
+services:
+  gateway:
+    ports: !reset []
+    networks:
+      edge: {}
+  web:
+    image: securefin-web:local
+    build: apps/web
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /srv/web/.next/cache]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 128
+    environment:
+      SECUREFIN_API_ORIGIN: https://gateway:8443
+      SECUREFIN_WEB_ORIGIN: https://${SITE_DOMAIN:?Set SITE_DOMAIN in .env.server}
+      INGRESS_SERVICE_KEY: ${INGRESS_SERVICE_KEY:?Run prepare_ingress.py}
+      BFF_TRANSACTION_KEY: ${BFF_TRANSACTION_KEY:?Set BFF_TRANSACTION_KEY in .env.server}
+      NODE_EXTRA_CA_CERTS: /run/securefin/ingress-ca.pem
+    volumes: [./.secrets/ingress-ca.pem:/run/securefin/ingress-ca.pem:ro]
+    networks: [edge]
+    depends_on: [gateway]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env.server}
+      ACCESS_USER: ${ACCESS_USER:?Set ACCESS_USER in .env.server}
+      ACCESS_HASH: ${ACCESS_HASH:?Set ACCESS_HASH in .env.server}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infra/server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on: [web]
+networks:
+  edge: {}
+volumes:
+  caddy-data:
+  caddy-config:
