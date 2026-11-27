@@ -187,7 +187,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       <p aria-live="polite">{dialogue.body}</p>
       <footer><span className="cipher-dots" aria-label={`Part ${index + 1} of ${scene!.dialogues.length}`}>{scene!.dialogues.map((d, i) => <i key={d.id} data-current={i === index} />)}{scene!.dialogues.length > 1 && <small>{index + 1}/{scene!.dialogues.length}</small>}</span>
         <button type="button" className="cipher-link" disabled={!index} onClick={() => setProgress({ scene: scene!.id, index: index - 1 })}>← Back</button>
-        {dialogue.kind === "act" ? <strong>Your turn!</strong> : <button type="button" className="cipher-link" onClick={() => {
+        {dialogue.kind === "act" ? <strong>Your turn!</strong> : <button type="button" className="cipher-link cipher-next" onClick={() => {
           if (dialogue.kind === "end" || index === scene!.dialogues.length - 1) end(); else setProgress({ scene: scene!.id, index: index + 1 });
         }}>{dialogue.kind === "end" ? "Finish tour" : "Next →"}</button>}
       </footer>
