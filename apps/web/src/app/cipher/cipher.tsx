@@ -100,10 +100,14 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
     ]),
     idle, ...grid,
   ].map((p) => ({ ...idle, x: clampX(p.x, size), y: clampY(p.y, companionHeight) }));
-  const companion = nearby.filter((p) => !overlap(p, panel) && (large || !overlap(p, r)) && controls.every((item) => !overlap(p, item)))
-    .sort((a, b) => covered(a) * 4 + gap(a, panel) - covered(b) * 4 - gap(b, panel))[0] ?? idle;
-  const head = { x: companion.x + size / 2, y: companion.y + companionHeight * .22 };
-  const horizontal = companion.x >= panel.x + panel.width || companion.x + size <= panel.x;
+  const free = nearby.filter((p) => !overlap(p, panel) && (large || !overlap(p, r)) && controls.every((item) => !overlap(p, item)))
+    .sort((a, b) => covered(a) * 4 + gap(a, panel) - covered(b) * 4 - gap(b, panel))[0];
+  // On the sign-in page Cipher is big, so he often doesn't fit beside the bubble. Then I shrink him into the space on its left.
+  const room = panel.x - ox - 40, small = room * 1199 / 1312;
+  const companion = free ?? (auth && !mobile && room >= 180 && room < size
+    ? { x: ox + 16, y: clampY(panel.y + (panel.height - small) / 2, small), width: room, height: small } : idle);
+  const head = { x: companion.x + companion.width / 2, y: companion.y + companion.height * .22 };
+  const horizontal = companion.x >= panel.x + panel.width || companion.x + companion.width <= panel.x;
   const baseX = horizontal ? (head.x > panel.x + panel.width / 2 ? panel.x + panel.width - 2 : panel.x + 2)
     : Math.max(panel.x + 24, Math.min(head.x, panel.x + panel.width - 24));
   const baseY = horizontal ? Math.max(panel.y + 24, Math.min(head.y, panel.y + panel.height - 24))
