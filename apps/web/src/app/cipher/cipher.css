@@ -16,7 +16,8 @@
 .cipher-bubble p{font-size:15px;line-height:1.6;color:#e6e0ef;max-height:calc(100dvh - 180px);overflow:auto}
 .cipher-bubble footer{display:flex;align-items:center;gap:12px;border-top:1px solid #625975;margin-top:18px;padding-top:12px;font-size:12px;flex-wrap:wrap}
 .cipher-bubble footer strong{color:#e0c5ff;font-size:12px}
-.cipher-dots{display:flex;gap:5px;margin-right:auto}
+.cipher-dots{display:flex;align-items:center;gap:5px;margin-right:auto}
+.cipher-dots small{margin-left:4px;font-size:11px;color:#ac99ca;font-variant-numeric:tabular-nums}
 .cipher-dots i{width:5px;height:5px;border:1px solid #ac99ca;border-radius:50%}
 .cipher-dots i[data-current=true]{background:#d9b8ff}
 button.cipher-link{border:0;border-image:none;background:none;padding:4px 0;min-height:28px;color:#e1c7ff;font-size:12px}

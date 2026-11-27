@@ -19,6 +19,7 @@ type SecurityEvent = { event_type: string; result: string; occurred_at: string }
 type Data = Summary | Session[] | SecurityEvent[];
 const paths = { "sign-in-methods": "security-summary", sessions: "sessions", activity: "security-events" };
 const time = (value: string | number) => new Date(typeof value === "number" ? value * 1000 : value).toLocaleString();
+const clock = (value: number) => new Date(value * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function SecurityPanel({ tab = "sign-in-methods" }: { tab?: Tab }) {
   return <Portal>{({ person, mode }) => <Panel key={person.id + tab} person={person} tab={tab} demo={mode === "demo"} />}</Portal>;
@@ -29,6 +30,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ revision: number; data?: Data; error?: string }>();
   const [notice, setNotice] = useState(""), [failure, setFailure] = useState("");
+  const [sessionRevoked, setSessionRevoked] = useState(false);
   const [action, setAction] = useState<"password" | "recovery" | "unlink">();
   const [candidate, setCandidate] = useState(""), [draft, setDraft] = useState("");
   const [codes, setCodes] = useState<string[]>(), [revoke, setRevoke] = useState<Session | "others">();
@@ -36,6 +38,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
   const methodsAnchor = useTourAnchor<HTMLElement>("security.methods");
   const recoveryAnchor = useTourAnchor<HTMLDivElement>("security.recovery-codes");
   const sessionsTabAnchor = useTourAnchor<HTMLAnchorElement>("security.tab.sessions");
+  const activityTabAnchor = useTourAnchor<HTMLAnchorElement>("security.tab.activity");
   const sessionsAnchor = useTourAnchor<HTMLElement>("sessions.list");
   const timelineAnchor = useTourAnchor<HTMLElement>("activity.timeline");
   const data = result?.revision === revision ? result.data : undefined;
@@ -45,9 +48,16 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
     const base = tab === "sign-in-methods" ? methodsScene : tab === "sessions" ? sessionsScene : activityScene;
     if (tab === "activity" && demo) return { ...base, dialogues: [...base.dialogues.map((dialogue) => ({ ...dialogue, kind: "read" as const })),
       { id: "switch-staff", title: "Switch demo account", body: "That wraps up the customer section! Click the avatar at the top right and switch to Ethan to see what staff can view.", anchor: "portal.avatar", action: "G03", kind: "act" as const }] };
-    if (tab !== "sessions" || !Array.isArray(data) || (data as Session[]).some((session) => !session.current)) return base;
-    return { ...base, dialogues: base.dialogues.map((dialogue) => dialogue.id === "05B" ? { ...dialogue, body: "You're only signed in here right now. If another session appears, you can review and revoke it from this list." } : dialogue) };
-  }, [data, tab, demo]);
+    if (tab !== "sessions" || !Array.isArray(data)) return base;
+    const canRevoke = (data as Session[]).some((session) => !session.current);
+    return { ...base, dialogues: [...base.dialogues.map((dialogue) => dialogue.id === "05B" ? {
+      ...dialogue, kind: "read" as const,
+      body: sessionRevoked ? "That session has lost access. You don't need to remove every other session. Click Next to continue."
+        : !canRevoke ? "Only the current session remains. There's nothing else to revoke. Click Next to continue."
+        : demo ? "Try Revoke on any one other session and confirm it. You don't need to remove them all. The current session stays active. You can also click Next to skip this example."
+        : "Revoke only a session you don't recognise or no longer use. You don't need to remove them all. The current session stays active. Click Next to continue.",
+    } : dialogue), { id: "05C", title: "See the record", body: "Click Security Activity to review your security history.", anchor: "security.tab.activity", action: "G03", kind: "act" as const }] };
+  }, [data, tab, demo, sessionRevoked]);
   useTourScene(scene);
 
   useEffect(() => {
@@ -91,7 +101,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
     setBusy(true); setFailure("");
     try {
       await api("/api/portal/me/sessions" + (revoke === "others" ? "" : "/" + revoke.id), "DELETE");
-      setNotice("Session access removed."); setRevoke(undefined); setRevision((v) => v + 1);
+      setNotice("Session access removed."); setSessionRevoked(true); setRevoke(undefined); setRevision((v) => v + 1);
     } catch (error) {
       setFailure(message(error)); setRevoke(undefined); setRevision((v) => v + 1);
     } finally { setBusy(false); }
@@ -102,7 +112,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
     <nav className="security-tabs" aria-label="Account security sections">
       <Link href="/security/sign-in-methods" aria-current={tab === "sign-in-methods" ? "page" : undefined}>Sign-in Methods</Link>
       <Link ref={sessionsTabAnchor} href="/security/sessions" aria-current={tab === "sessions" ? "page" : undefined}>Active Sessions</Link>
-      <Link href="/security/activity" aria-current={tab === "activity" ? "page" : undefined}>Security Activity</Link>
+      <Link ref={activityTabAnchor} href="/security/activity" aria-current={tab === "activity" ? "page" : undefined}>Security Activity</Link>
     </nav>
     {notice && <p role="status">{notice}</p>}{failure && <p className="error" role="alert">{failure}</p>}
     {error && <div className="stack"><p className="error" role="alert">{error}</p><button className="secondary" onClick={() => setRevision((v) => v + 1)}>Try again</button></div>}
@@ -129,8 +139,8 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
       <section className="security-illustration"><Image src="/assets/pixel/session-hub.png" width={250} height={230} alt="" /><h2>Your connected devices</h2><p>Review active account access.</p><span className="art-accent" aria-hidden="true" /></section>
       <section ref={sessionsAnchor} className="session-list" aria-label="Active sessions"><div className="row"><h2>Active sessions</h2><span className="badge">{data.length}</span></div>
         {data.length === 0 && <p>No sessions to display.</p>}
-        {(data as Session[]).map((session, i) => <div className="session-row" key={session.id}><Image src="/assets/pixel/laptop.png" width={44} height={44} alt="" />
-          <div><h3>{session.current ? "Current session" : `Another session ${i + 1}`}</h3><p>Signed in {time(session.issued_at)}</p><p>Expires {time(session.expires_at)}</p></div>
+        {(data as Session[]).map((session) => <div className="session-row" key={session.id}><Image src="/assets/pixel/laptop.png" width={44} height={44} alt="" />
+          <div><h3>{session.current ? "Current session (this browser)" : `Other session · signed in ${clock(session.issued_at)}`}</h3><p>Signed in {time(session.issued_at)}</p><p>Expires {time(session.expires_at)}</p></div>
           {session.current ? <span className="method-status">Current session</span> : <button className="text-button" onClick={() => setRevoke(session)}>Revoke →</button>}
         </div>)}
         {(data as Session[]).some((session) => !session.current) ? <button className="secondary" onClick={() => setRevoke("others")}>Revoke other sessions</button> : data.length === 1 && <p className="method-note">You&apos;re only signed in on this device.</p>}

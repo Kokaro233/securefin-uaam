@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from "react-dom";
 import { Modal } from "../modal";
 import { CipherSprite } from "./sprite";
+import { connector } from "./connector";
 import type { Scene } from "./dialogues";
 import "./cipher.css";
 
@@ -38,12 +39,18 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const verification = !!document.querySelector("[data-auth-view=verification]");
   const size = mobile ? (demo ? 144 : 112) : verification ? Math.min(250, vw * .2) : auth ? Math.min(440, vw * .32) : demo ? Math.min(340, vw * .25) : 220;
   const clampX = (x: number, width: number) => Math.max(ox + 16, Math.min(x, ox + vw - width - 16));
-  const clampY = (y: number, height: number) => Math.max(oy + 16, Math.min(y, oy + vh - height - 16));
+  // In the workspace I keep the guide below the top bar, so the status and account menu are still visible.
+  const top = auth ? oy + 16 : Math.max(oy + 16, (document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0) + 12);
+  const clampY = (y: number, height: number) => Math.max(top, Math.min(y, oy + vh - height - 16));
   const controls = [...document.querySelectorAll<HTMLElement>("main input, main button, main select, main a, .sidebar a, .sidebar button, .topbar a, .topbar button")].filter(visible).map(box);
+  // I also count headings, text and pictures as obstacles, just with a lower weight than buttons, so they stay readable.
+  const content = [...document.querySelectorAll<HTMLElement>("main h1, main h2, main h3, main p, main dt, main dd, main small, main img, main .badge, main .protection-row, main .method-row, main .session-row, main .timeline-event, .sidebar-account")].filter(visible).map(box);
+  const columns = Math.ceil(vw / 32), grid = auth ? [] : Array.from({ length: columns * Math.ceil(vh / 32) }, (_, i) => ({ x: ox + (i % columns) * 32, y: oy + Math.floor(i / columns) * 32 }));
+  const covered = (p: Box) => controls.reduce((sum, item) => sum + overlap(p, item), 0) + content.reduce((sum, item) => sum + overlap(p, item) * .6, 0);
   const sprite: Box = { x: auth && !mobile ? clampX((verification ? vw * .12 : vw * .255) - size / 2, size) : clampX(vw - size - 24, size), y: clampY(auth && !mobile ? vh * .56 - size * .45 : vh - size - 20, size), width: size, height: size * 1199 / 1312 };
   // I move the idle mascot away from buttons and links instead of moving the page.
   const idleCandidates = [sprite, { ...sprite, x: ox + 16 }, { ...sprite, y: oy + 82 }, { ...sprite, x: ox + 16, y: oy + 82 }];
-  const idle = idleCandidates.sort((a, b) => controls.reduce((s, r) => s + overlap(a, r) - overlap(b, r), 0))[0];
+  const idle = idleCandidates.sort((a, b) => covered(a) - covered(b))[0];
   const width = Math.min(330, vw - 32), height = bubble?.offsetHeight || 220;
   const form = document.querySelector(".auth-form")?.getBoundingClientRect();
   const welcomeWidth = Math.min(330, mobile ? vw - 144 : vw * .24);
@@ -67,14 +74,22 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
     { x: r.x + r.width + 30, y: r.y + r.height / 2 - height / 2 },
     { x: r.x, y: r.y - height - 28 }, { x: r.x, y: r.y + r.height + 28 },
     { x: ox + 16, y: oy + 92 }, { x: ox + vw - width - 16, y: oy + vh - height - 20 },
+    // In the workspace I also try spots on a grid, so the guide can find free space near the target.
+    ...grid,
   ].map((p) => ({ x: clampX(p.x, width), y: clampY(p.y, height), width, height }));
-  const score = (p: Box) => overlap(p, r) * 20 + controls.reduce((sum, item) => sum + overlap(p, item), 0) + Math.hypot(p.x - r.x, p.y - r.y) * .01;
+  const gap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x - p.x - p.width, p.x - q.x - q.width), Math.max(0, q.y - p.y - p.height, p.y - q.y - q.height));
+  // I add a penalty when the connector line would cross text or buttons on its way to the target.
+  const crossing = (p: Box) => connector(p, r).split(" ").map((point) => point.split(",").map(Number)).reduce((sum, [bx, by], i, points) => {
+    if (!i) return sum;
+    const [ax, ay] = points[i - 1], line = { x: Math.min(ax, bx) - 1, y: Math.min(ay, by) - 1, width: Math.abs(bx - ax) + 2, height: Math.abs(by - ay) + 2 };
+    return sum + [...controls, ...content].reduce((total, item) => total + overlap(line, item), 0);
+  }, 0);
+  // If a section covers most of the screen there is no room outside it, so I let the guide sit on its empty part.
+  const large = r.width * r.height > vw * vh * .35;
+  const score = (p: Box) => overlap(p, r) * (large ? .2 : 20) + covered(p) + gap(p, r) * (auth ? .01 : 4) + (auth || overlap(p, r) ? 0 : crossing(p) * 20);
   const panel = candidates.sort((a, b) => score(a) - score(b))[0];
-  // If the viewport cannot fit a bubble safely, keep the actual form usable.
-  if (controls.some((item) => overlap(panel, item) > 0)) return { sprite: idle, welcome, bubble: panel };
-  const startX = panel.x + (panel.x < r.x ? panel.width : 0), startY = panel.y + panel.height / 2;
-  const endX = panel.x < r.x ? r.x - 6 : r.x + r.width + 6, endY = r.y + r.height / 2;
-  const elbow = (startX + endX) / 2;
+  // If the viewport cannot fit a bubble safely, keep the sign-in form usable.
+  if (auth && controls.some((item) => overlap(panel, item) > 0)) return { sprite: idle, welcome, bubble: panel };
   const companionHeight = idle.height;
   const nearby = [
     ...[0, .5, 1].flatMap((offset) => [
@@ -83,11 +98,10 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
       { x: panel.x + (panel.width - size) * offset, y: panel.y + panel.height + 24 },
       { x: panel.x + (panel.width - size) * offset, y: panel.y - companionHeight - 24 },
     ]),
-    idle,
+    idle, ...grid,
   ].map((p) => ({ ...idle, x: clampX(p.x, size), y: clampY(p.y, companionHeight) }));
-  const distance = (p: Box) => Math.hypot(p.x + size / 2 - panel.x - panel.width / 2, p.y + companionHeight / 2 - panel.y - panel.height / 2);
-  const companion = nearby.filter((p) => !overlap(p, panel) && !overlap(p, r) && controls.every((item) => !overlap(p, item)))
-    .sort((a, b) => distance(a) - distance(b))[0] ?? idle;
+  const companion = nearby.filter((p) => !overlap(p, panel) && (large || !overlap(p, r)) && controls.every((item) => !overlap(p, item)))
+    .sort((a, b) => covered(a) * 4 + gap(a, panel) - covered(b) * 4 - gap(b, panel))[0] ?? idle;
   const head = { x: companion.x + size / 2, y: companion.y + companionHeight * .22 };
   const horizontal = companion.x >= panel.x + panel.width || companion.x + size <= panel.x;
   const baseX = horizontal ? (head.x > panel.x + panel.width / 2 ? panel.x + panel.width - 2 : panel.x + 2)
@@ -98,7 +112,7 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const tip = { x: baseX + (head.x - baseX) / length * Math.min(36, length), y: baseY + (head.y - baseY) / length * Math.min(36, length) };
   const tail = horizontal ? `${baseX},${baseY - 10} ${tip.x},${tip.y} ${baseX},${baseY + 10}`
     : `${baseX - 10},${baseY} ${tip.x},${tip.y} ${baseX + 10},${baseY}`;
-  return { sprite: companion, welcome, bubble: panel, target: r, tail, line: `${startX},${startY} ${elbow},${startY} ${elbow},${endY} ${endX},${endY}` };
+  return { sprite: companion, welcome, bubble: panel, target: r, tail, line: overlap(panel, r) ? undefined : connector(panel, r) };
 }
 
 export function CipherProvider({ children }: { children: ReactNode }) {
@@ -159,17 +173,17 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       <p>{scene?.welcome?.body ?? (scene?.id === "sign-in" ? "I'm Cipher, your security guide. Click me to start the security overview and guided tour, and see how SecureFin protects your account." : scene?.dialogues[0].body)}</p>
       <span className="welcome-tail" aria-hidden="true" />
     </section>}
-    {active && position.target && position.line && <svg className="cipher-guidance" aria-hidden="true">
+    {active && position.target && <svg className="cipher-guidance" aria-hidden="true">
       {position.tail && <polygon className="cipher-tail" points={position.tail} />}
       <rect x={position.target.x - 5} y={position.target.y - 5} width={position.target.width + 10} height={position.target.height + 10} rx="8" />
-      <polyline points={position.line} />
-      <circle cx={position.line.split(" ").at(-1)!.split(",")[0]} cy={position.line.split(" ").at(-1)!.split(",")[1]} r="3.5" />
+      {position.line && <><polyline points={position.line} />
+        <circle cx={position.line.split(" ").at(-1)!.split(",")[0]} cy={position.line.split(" ").at(-1)!.split(",")[1]} r="3.5" /></>}
     </svg>}
     {active && position.target && dialogue && <section key={dialogue.id} ref={bubble} className="cipher-bubble" aria-label="Cipher's guide"
       style={{ left: position.bubble.x, top: position.bubble.y, width: position.bubble.width }}>
       <header><h2>{dialogue.title}</h2><span>{scene?.step ? `STEP ${String(scene.step).padStart(2, "0")} / ${total}` : "HELP"}</span></header>
       <p aria-live="polite">{dialogue.body}</p>
-      <footer><span className="cipher-dots" aria-label={`Part ${index + 1} of ${scene!.dialogues.length}`}>{scene!.dialogues.map((d, i) => <i key={d.id} data-current={i === index} />)}</span>
+      <footer><span className="cipher-dots" aria-label={`Part ${index + 1} of ${scene!.dialogues.length}`}>{scene!.dialogues.map((d, i) => <i key={d.id} data-current={i === index} />)}{scene!.dialogues.length > 1 && <small>{index + 1}/{scene!.dialogues.length}</small>}</span>
         <button type="button" className="cipher-link" disabled={!index} onClick={() => setProgress({ scene: scene!.id, index: index - 1 })}>← Back</button>
         {dialogue.kind === "act" ? <strong>Your turn!</strong> : <button type="button" className="cipher-link" onClick={() => {
           if (dialogue.kind === "end" || index === scene!.dialogues.length - 1) end(); else setProgress({ scene: scene!.id, index: index + 1 });
@@ -190,7 +204,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       <p>{enabled ? "Continue exploring, or finish the tour here." : "Hi! Want me to show you around and explain how SecureFin keeps your account protected?"}</p>
       {!scene && <p className="muted">Guidance for this page will be available as its controls are connected.</p>}
       <div className="actions"><button className="secondary" type="button" onClick={enabled ? end : () => setConfirm(false)}>{enabled ? "End tour" : "Not now"}</button>
-        <button type="button" disabled={!scene} onClick={() => { if (context && !enabled) { setConfirm(false); window.dispatchEvent(new CustomEvent("securefin:choose-experience", { detail: { tour: true } })); } else { setEnabled(true); setConfirm(false); } }}>{enabled ? "Continue tour" : "Start tour →"}</button></div>
+        <button type="button" disabled={!scene} onClick={() => { if (context && context.mode !== "demo" && !enabled) { setConfirm(false); window.dispatchEvent(new CustomEvent("securefin:choose-experience", { detail: { tour: true } })); } else { setEnabled(true); setConfirm(false); } }}>{enabled ? "Continue tour" : "Start tour →"}</button></div>
     </Modal>}
   </>, document.body)}</Context.Provider>;
 }
