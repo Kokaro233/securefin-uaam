@@ -22,8 +22,11 @@
 .cipher-dots i[data-current=true]{background:#d9b8ff}
 button.cipher-link{border:0;border-image:none;background:none;padding:4px 0;min-height:28px;color:#e1c7ff;font-size:12px}
 button.cipher-link:disabled{opacity:.35;background:none}
+button.cipher-next{padding:4px 12px;border:1px solid #c99bff;border-radius:6px;background:#6d4bb859;color:#fff;font-weight:700;animation:cipher-glow 1.6s ease-in-out infinite}
+button.cipher-next:hover{background:#8a63d6}
+@keyframes cipher-glow{0%,100%{box-shadow:0 0 0 0 #c99bff00}50%{box-shadow:0 0 14px 3px #c99bffcc}}
 @keyframes cipher-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
-@media(prefers-reduced-motion:reduce){.cipher-character{animation:none}.cipher-position{transition:none}}
+@media(prefers-reduced-motion:reduce){.cipher-character,.cipher-next{animation:none}.cipher-position{transition:none}}
 
 .cipher-character::before,.cipher-character::after,.cipher-link::before,.cipher-link::after{display:none}
 
