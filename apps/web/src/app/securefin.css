@@ -131,7 +131,7 @@ code{font-size:.9em;overflow-wrap:anywhere}
 .auth-form:has(form[data-flow=register]) .auth-signup{margin-top:4px;padding-top:20px;border-top:1px solid #8980a64d}
 @media(max-width:759px){.auth-form:has(form[data-flow=register]){margin-top:0;min-height:0}.registration-steps{gap:8px}.registration-steps li{font-size:10px}}
 
-.auth-main:has([data-auth-view=verification]){justify-content:center;padding:36px 24px 80px}
+.auth-main:has([data-auth-view=verification]){justify-content:center;align-items:center;padding:32px 24px}
 .auth-form:has([data-auth-view=verification]){width:min(100%,520px);max-width:520px;min-height:0;margin:0;padding:32px 36px;gap:20px;justify-content:flex-start}
 .auth-form:has([data-auth-view=verification]):before{clip-path:none;background:#827b9e}
 .auth-form:has([data-auth-view=verification]):after{clip-path:none;background:#252943;backdrop-filter:none}
@@ -151,7 +151,7 @@ button.text-button:before,button.text-button:after{display:none}
 .manual-secret{background:#1d213a;padding:12px;text-align:center;overflow-wrap:anywhere;font-size:13px}
 .recovery-code-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:0;padding:0;list-style:none;max-height:240px;overflow:auto}
 .recovery-code-grid li{background:#1c2039;border:1px solid #655c7c;padding:8px 10px;text-align:center;letter-spacing:.02em;font-size:12px}
-@media(max-width:759px){.auth-main:has([data-auth-view=verification]){padding:24px 20px 140px}.auth-form:has([data-auth-view=verification]){padding:28px 24px}.auth-form:has([data-auth-view=verification]) h1{font-size:24px}}
+@media(max-width:759px){.auth-main:has([data-auth-view=verification]){padding:24px 20px}.auth-form:has([data-auth-view=verification]){padding:28px 24px}.auth-form:has([data-auth-view=verification]) h1{font-size:24px}}
 
 .qr-wrap{display:flex;justify-content:center}
 
