@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api, message } from "./client-api";
 import { Portal } from "./portal";
 import { Modal } from "./modal";
@@ -13,7 +13,7 @@ import type { Scene } from "./cipher/dialogues";
 import { type Proof, type StepUpRequest, Reauth } from "./reauth";
 
 const staffScene: Scene = { id: "staff-lookup", step: 10, dialogues: [
-  { id: "staff-search", title: "Identity Lookup", body: "Support staff look up customers by their ID. Try Nat's customer ID: type CUS-1001 and click Search.", anchor: "staff.search", action: "G03", kind: "act" },
+  { id: "staff-search", title: "Identity Lookup", body: "This is the customer directory. Staff only see masked names. Click any customer ID to see the details, or type one such as CUS-1001 and click Search.", anchor: "staff.search", action: "G03", kind: "act" },
 ] };
 const adminScene: Scene = { id: "admin-users", step: 8, dialogues: [
   { id: "admin-search", title: "User directory", body: "Filter users by email, role and account status. Try a filter and click Search, or click Next to move on.", anchor: "admin.search", action: "G03", kind: "read" },
@@ -25,7 +25,7 @@ const auditScene: Scene = { id: "admin-audit", step: 9, dialogues: [
 ] };
 
 type User = { id: string; email: string; full_name: string; status: string; role: string };
-type Customer = { id: string; masked_email: string; masked_name: string; status: string };
+type Customer = { id: string; code?: string; masked_email: string; masked_name: string; status: string };
 type Audit = { event_id: string; request_id: string; event_type: string; result: string; occurred_at: string; actor_id: string | null; subject_id: string | null; archive_status: string };
 type AuditDetail = Audit & { archive_checksum: string | null; version_id: string | null; retention_mode: string | null; retain_until: string | null };
 type Page<T> = { data: T[]; page: number; size: number; total: number };
@@ -50,14 +50,14 @@ function Table({ labels, children }: { labels: string[]; children: ReactNode }) 
     <tbody>{children}</tbody></table></div>;
 }
 
-function Directory<T>({ path, columns, row }: { path: string; columns: string[]; row: (data: T) => ReactNode }) {
+function Directory<T>({ path, columns, row }: { path: string; columns: string[]; row: (data: T, number: number) => ReactNode }) {
   const [page, setPage] = useState(1), [revision, setRevision] = useState(0);
   const result = useData<Page<T>>(path + (path.includes("?") ? "&" : "?") + "page=" + page, revision);
   if (!result) return <p role="status">Loading records…</p>;
   if (result.error || !result.data) return <LoadFailure key={revision} error={result.error} retry={() => setRevision((value) => value + 1)} />;
   const { data, total, size } = result.data;
   return <>
-    {data.length ? <Table labels={columns}>{data.map(row)}</Table> : <p>No matching records.</p>}
+    {data.length ? <Table labels={columns}>{data.map((item, index) => row(item, (page - 1) * size + index + 1))}</Table> : <p>No matching records.</p>}
     <div className="row">
       <button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
       <span>Page {page} of {Math.max(1, Math.ceil(total / size))}</span>
@@ -74,7 +74,10 @@ function IdentityLookup({ initial }: { initial?: string }) {
   const [selected, setSelected] = useState(initial ?? "");
   const [revision, setRevision] = useState(0);
   const searchAnchor = useTourAnchor<HTMLFormElement>("staff.search");
+  const detail = useRef<HTMLDivElement>(null);
   useTourScene(selected ? undefined : staffScene);
+  // The details open below the list, so I scroll down to them after a customer is picked.
+  useEffect(() => { if (selected) detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [selected, revision]);
   return <>
     <div className="management-heading"><h1>Identity Lookup</h1><span className="badge">Support Staff</span></div>
     <p className="muted">Enter a customer ID to look up permitted details. Only authorised, masked identity information is shown.</p>
@@ -86,7 +89,10 @@ function IdentityLookup({ initial }: { initial?: string }) {
         }}><label>Customer ID<input name="customer_id" defaultValue={initial} required maxLength={36}
           pattern="([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|CUS-[0-9]{4})" /></label><button>Search</button></form>
         <h2>Customer directory</h2>
-        {selected ? <CustomerDetail key={selected + revision} id={selected} /> : <p className="muted">Search for a customer to view permitted details</p>}
+        <Directory<Customer> path="/api/portal/staff/customers" columns={["No.", "Customer ID", "Name", "Status"]} row={(customer, number) =>
+          <tr key={customer.id}><td>{String(number).padStart(2, "0")}</td><td><button className="text-button" onClick={() => {
+            setRevision((value) => value + 1); setSelected(customer.code ?? customer.id); }}>{customer.code ?? customer.id} →</button></td><td>{customer.masked_name}</td><td>{customer.status}</td></tr>} />
+        <div ref={detail}>{selected && <CustomerDetail key={selected + revision} id={selected} />}</div>
       </section>
     </div>
   </>;

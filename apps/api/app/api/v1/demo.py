@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 from app.api.dependencies import Actor
 from app.api.v1.admin import AdminAction, AuditPage, RoleChange, StatusChange, UserPage
 from app.api.v1.auth import Result, limit
+from app.api.v1.schemas import PageParams
 from app.api.v1.sessions import bearer, service, unavailable
 from app.api.v1.step_up import StepUp
 from app.integrations.redis.sessions import SessionUnavailable
@@ -125,6 +126,18 @@ async def own_events(context: Context):
     _, ctx = context
     return Result(data=[{key: row[key] for key in ("event_type", "result", "occurred_at")}
         for row in reversed(ctx.state["events"]) if ctx.actor["id"] in (row["actor_id"], row["subject_id"])][:25])
+
+
+@router.get("/staff/customers")
+async def customers(context: Context, params: Annotated[PageParams, Query()]):
+    demo, ctx = context
+    demo.permit(ctx, Permission.LOOKUP_CUSTOMERS)
+    rows = sorted((row for row in ctx.state["actors"] if row["role"] == "Customer"), key=lambda row: row["code"])
+    await demo.event(ctx, "CUSTOMER_DIRECTORY_VIEWED")
+    offset = (params.page - 1) * params.size
+    return {"data": [{"id": row["id"], "code": row["code"], "masked_email": row["email"][0] + "***@example.com",
+                      "masked_name": row["full_name"][0] + "***", "status": row["status"]} for row in rows[offset:offset + params.size]],
+            "page": params.page, "size": params.size, "total": len(rows)}
 
 
 @router.get("/staff/customers/{actor_id}")

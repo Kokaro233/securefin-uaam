@@ -33,15 +33,31 @@ def actor_view(actor):
     return {key: actor[key] for key in ("id", "email", "full_name", "role", "status", "email_verified")}
 
 
+# Only these three accounts can be switched to. The rest are customers for staff and admins to look up.
+SWITCHABLE = ("CUS-1001", "STF-1004", "ADM-1003")
+# I added Belle and Ethan as customers too, so the support page lists five customers, CUS-1001 to CUS-1005.
+EXTRA_CUSTOMERS = (("Belle", "CUS-1003"), ("Ethan", "CUS-1004"))
+
+
+def person(name, code, role, email):
+    return {"id": str(uuid4()), "code": code, "full_name": name, "email": email, "role": role, "status": "ACTIVE",
+            "email_verified": True, "auth_version": 1, "balance": "8450.00" if code == "CUS-1001" else "1250.00"}
+
+
 def seed():
-    actors = []
-    for name, code, role in (("Belle", "ADM-1003", "System_Admin"), ("Caro", "CUS-1002", "Customer"),
-                             ("Ethan", "STF-1004", "Support_Staff"), ("Janice", "CUS-1005", "Customer"),
-                             ("Nat", "CUS-1001", "Customer")):
-        actors.append({"id": str(uuid4()), "code": code, "full_name": name, "email": name.lower() + "@example.com",
-                       "role": role, "status": "ACTIVE", "email_verified": True, "auth_version": 1,
-                       "balance": "8450.00" if name == "Nat" else "1250.00"})
-    return {"version": 1, "actors": actors, "sessions": [], "events": []}
+    actors = [person(name, code, role, name.lower() + "@example.com") for name, code, role in (
+        ("Belle", "ADM-1003", "System_Admin"), ("Caro", "CUS-1002", "Customer"), ("Ethan", "STF-1004", "Support_Staff"),
+        ("Janice", "CUS-1005", "Customer"), ("Nat", "CUS-1001", "Customer"))]
+    return upgrade({"version": 1, "actors": actors, "sessions": [], "events": []})
+
+
+def upgrade(state):
+    # Sandboxes made before version 2 miss the extra customers, so I add them without touching sessions or events.
+    if state["version"] < 2:
+        state["actors"] += [person(name, code, "Customer", name.lower() + ".customer@example.com")
+                            for name, code in EXTRA_CUSTOMERS if all(row["code"] != code for row in state["actors"])]
+        state["version"] = 2
+    return state
 
 
 class Demo:
@@ -63,7 +79,7 @@ class Demo:
                     or not await self.sessions.store.contains(parent["jti"], root_token)):
                 raise HTTPException(401)
             box = await db.scalar(select(DemoSandbox).where(DemoSandbox.owner_user_id == root.id).with_for_update())
-            state = deepcopy(box.state) if box else None
+            state = upgrade(deepcopy(box.state)) if box else None
             child, actor, claims = None, None, None
             if demo_token is not None:
                 checked = self.tokens.verify(demo_token)
@@ -99,7 +115,7 @@ class Demo:
         # I ask for a fresh MFA sign-in on the parent account before entering demo or switching identity.
         if stamp - ctx.parent["iat"] > 300:
             raise HTTPException(401)
-        if actor["status"] != "ACTIVE" or actor["role"] not in ROLE_PERMISSIONS or actor["full_name"] not in ("Nat", "Ethan", "Belle"):
+        if actor["status"] != "ACTIVE" or actor["role"] not in ROLE_PERMISSIONS or actor["code"] not in SWITCHABLE:
             raise HTTPException(403)
         rows = ctx.state["sessions"]
         rows[:] = [row for row in rows if row["expires_at"] > stamp and not row["revoked"]]
@@ -120,7 +136,7 @@ class Demo:
     def view(self, ctx):
         return {"mode": "demo", "context_id": str(ctx.box.id) + ":" + ctx.actor["id"],
                 "person": actor_view(ctx.actor), "permissions": sorted(ROLE_PERMISSIONS[ctx.actor["role"]]),
-                "actors": [actor_view(actor) for actor in ctx.state["actors"] if actor["status"] == "ACTIVE" and actor["full_name"] in ("Nat", "Ethan", "Belle")],
+                "actors": [actor_view(actor) for actor in ctx.state["actors"] if actor["status"] == "ACTIVE" and actor["code"] in SWITCHABLE],
                 "real_name": ctx.root.full_name}
 
     def target(self, ctx, target):

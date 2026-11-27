@@ -161,7 +161,7 @@ Open https://securefin.asia, register with your own email and enter the code you
 2. After signing in, a "Choose your experience" window pops up. Select **Demo Mode** and click **Continue**.
 3. Click the small character **Cipher** in the bottom-right corner, then click **Start tour**.
 4. Cipher guides you step by step and points at the part of the page he is talking about. On a normal step, read it and click the glowing **Next** button. When he says **Your turn!**, do what he points at (for example click a tab), and the tour moves on by itself.
-5. In the middle of the tour he asks you to switch accounts. Click the avatar in the top-right corner and pick **Belle · System Admin** first. After the audit logs, switch again to **Ethan · Support Staff**, and type Nat's customer ID `CUS-1001` to look up a customer. This shows what each role can and cannot do.
+5. In the middle of the tour he asks you to switch accounts. Click the avatar in the top-right corner and pick **Belle · System Admin** first. After the audit logs, switch again to **Ethan · Support Staff**. The support page lists five sample customers (`CUS-1001` to `CUS-1005`); click any customer ID to look them up. This shows what each role can and cannot do.
 6. Click Cipher at any time to pause or end the tour.
 
 **Running locally**
@@ -258,7 +258,7 @@ These are all tests I ran myself as the developer. The independent security test
 
 ## Git history
 
-- Commits started on 2026-11-23, with 54 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 47 merge records).
+- Commits started on 2026-11-23, with 57 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 50 merge records).
 - Each feature or fix was done on its own `feat/*` or `fix/*` branch and merged into `main` with `--no-ff`, so the history clearly shows what each step did.
 - The code archive submitted to the lecturer includes `GIT_LOG.txt`, the full Git history exported with this command:
 
