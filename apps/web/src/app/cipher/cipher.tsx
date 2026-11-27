@@ -55,7 +55,9 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   ].map((p) => ({ x: clampX(p.x, welcomeWidth), y: clampY(p.y, height), width: welcomeWidth, height }));
   const welcomeScore = (p: Box) => overlap(p, idle) * 30 + controls.reduce((sum, item) => sum + overlap(p, item) * 20, 0)
     + Math.hypot(p.x - idle.x, p.y - idle.y) * .01;
-  const welcome = welcomeCandidates.sort((a, b) => welcomeScore(a) - welcomeScore(b))[0];
+  const aboveHead = welcomeCandidates[1];
+  const welcome = auth && !mobile && !overlap(aboveHead, idle) && controls.every((item) => !overlap(aboveHead, item))
+    ? aboveHead : welcomeCandidates.sort((a, b) => welcomeScore(a) - welcomeScore(b))[0];
   if (!active || !target || !visible(target)) return { sprite: idle, welcome, bubble: { x: 16, y: 16, width, height } };
   const r = box(target);
   if (r.y + r.height < oy || r.y > oy + vh || r.x + r.width < ox || r.x > ox + vw) return { sprite: idle, welcome, bubble: { x: 16, y: 16, width, height } };
