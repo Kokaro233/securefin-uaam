@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 
 const fakeToken = "fixture.signed.token";
-const safeUser = { id: "fixture", email: "test@example.org", full_name: "Test", email_verified: true };
+const safeUser = { id: "fixture", email: "test@example.org", full_name: "Test", email_verified: true, role: "Customer" };
 
 async function listen(server) {
   server.listen(0, "127.0.0.1");
