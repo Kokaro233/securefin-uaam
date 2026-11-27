@@ -34,8 +34,6 @@ services:
     mem_limit: 128m
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env.server}
-      ACCESS_USER: ${ACCESS_USER:?Set ACCESS_USER in .env.server}
-      ACCESS_HASH: ${ACCESS_HASH:?Set ACCESS_HASH in .env.server}
     ports: ["80:80", "443:443"]
     volumes:
       - ./infra/server/Caddyfile:/etc/caddy/Caddyfile:ro

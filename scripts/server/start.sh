@@ -14,13 +14,8 @@ chmod 644 .secrets/ingress-ca.pem
 
 if [[ ! -f .env.server ]]; then
     [[ -n $domain ]] || { echo "First start needs the site domain: start.sh example.xyz" >&2; exit 1; }
-    password=$(openssl rand -base64 18 | tr -d '/+=')
-    hash=$(docker run --rm caddy:2 caddy hash-password --plaintext "$password")
     umask 077
-    printf "SITE_DOMAIN=%s\nACCESS_USER=tester\nACCESS_HASH='%s'\nBFF_TRANSACTION_KEY=%s\n" \
-        "$domain" "$hash" "$(openssl rand -hex 32)" > .env.server
-    printf "https://%s\nuser: tester\npassword: %s\n" "$domain" "$password" > .secrets/tester-access.txt
-    echo "Tester login saved in .secrets/tester-access.txt"
+    printf "SITE_DOMAIN=%s\nBFF_TRANSACTION_KEY=%s\n" "$domain" "$(openssl rand -hex 32)" > .env.server
 fi
 
 docker compose --env-file .env.runtime --env-file .env.ingress --env-file .env.server \
