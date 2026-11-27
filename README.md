@@ -66,7 +66,7 @@ Key points:
 The assignment brief did not ask for a frontend. I built this website so the backend's security features can be seen and tried by clicking, which makes the demo clearer.
 
 - The website is written with Next.js. The browser only talks to the web server, and the web server carries the sign-in token to the backend. This approach is called BFF (Backend for Frontend). The benefit is that the token always stays on the server and the browser cannot get it.
-- **Click the character Cipher in the bottom-right corner** to start a 10-step security tour. It takes you from sign-in all the way to the administrator's audit logs, pointing at things on the page and explaining the matching security feature at each step.
+- **Click the character Cipher in the bottom-right corner** to start an 11-step security tour. It takes you from sign-in, through the customer and administrator pages, to the support staff page, pointing at things on the page and explaining the matching security feature at each step.
 - After signing in, choose **Demo Mode** in the "Choose your experience" pop-up to enter a sample environment kept apart from real data, and switch between three roles: Nat (Customer), Ethan (Support Staff) and Belle (System Admin). Click the avatar in the top-right corner to switch. Demo Mode only uses sample data and does not affect your own account.
 - The images and character animations (GIFs) on the website were generated with GPT Image 2, then cropped and organised by me into web assets. The related files are included in the report appendix.
 - It works on both phones and computers.
@@ -161,7 +161,7 @@ Open https://securefin.asia, register with your own email and enter the code you
 2. After signing in, a "Choose your experience" window pops up. Select **Demo Mode** and click **Continue**.
 3. Click the small character **Cipher** in the bottom-right corner, then click **Start tour**.
 4. Cipher guides you step by step and points at the part of the page he is talking about. On a normal step, read it and click the glowing **Next** button. When he says **Your turn!**, do what he points at (for example click a tab), and the tour moves on by itself.
-5. In the middle of the tour he asks you to switch accounts. Click the avatar in the top-right corner, pick **Ethan · Support Staff**, and later **Belle · System Admin**, to see what each role can and cannot do.
+5. In the middle of the tour he asks you to switch accounts. Click the avatar in the top-right corner and pick **Belle · System Admin** first. After the audit logs, switch again to **Ethan · Support Staff**, and type Nat's customer ID `CUS-1001` to look up a customer. This shows what each role can and cannot do.
 6. Click Cipher at any time to pause or end the tour.
 
 **Running locally**
@@ -258,7 +258,7 @@ These are all tests I ran myself as the developer. The independent security test
 
 ## Git history
 
-- Commits started on 2026-11-23, with 53 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 46 merge records).
+- Commits started on 2026-11-23, with 54 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 47 merge records).
 - Each feature or fix was done on its own `feat/*` or `fix/*` branch and merged into `main` with `--no-ff`, so the history clearly shows what each step did.
 - The code archive submitted to the lecturer includes `GIT_LOG.txt`, the full Git history exported with this command:
 

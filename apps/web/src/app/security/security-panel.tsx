@@ -53,7 +53,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
         body: `Account Security works the same for every role, just like you saw with Nat. Click ${workspace} on the left to continue the tour.` }] };
     }
     if (tab === "activity" && demo) return { ...base, dialogues: [...base.dialogues.map((dialogue) => ({ ...dialogue, kind: "read" as const })),
-      { id: "switch-staff", title: "Switch demo account", body: "That wraps up the customer section! Click the avatar at the top right and switch to Ethan to see what staff can view.", anchor: "portal.avatar", action: "G03", kind: "act" as const }] };
+      { id: "switch-staff", title: "Switch demo account", body: "That wraps up the customer section! Click the avatar at the top right and switch to Belle to see what an administrator can do.", anchor: "portal.avatar", action: "G03", kind: "act" as const }] };
     if (tab !== "sessions" || !Array.isArray(data)) return base;
     const canRevoke = (data as Session[]).some((session) => !session.current);
     return { ...base, dialogues: [...base.dialogues.map((dialogue) => dialogue.id === "05B" ? {

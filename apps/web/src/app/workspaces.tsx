@@ -12,15 +12,16 @@ import { useTourAnchor, useTourScene } from "./cipher/cipher";
 import type { Scene } from "./cipher/dialogues";
 import { type Proof, type StepUpRequest, Reauth } from "./reauth";
 
-const staffScene: Scene = { id: "staff-lookup", step: 8, dialogues: [
-  { id: "staff-search", title: "Identity Lookup", body: "Enter a customer ID to look up permitted details.", anchor: "staff.search", action: "G03", kind: "act" },
+const staffScene: Scene = { id: "staff-lookup", step: 10, dialogues: [
+  { id: "staff-search", title: "Identity Lookup", body: "Support staff look up customers by their ID. Try Nat's customer ID: type CUS-1001 and click Search.", anchor: "staff.search", action: "G03", kind: "act" },
 ] };
-const adminScene: Scene = { id: "admin-users", step: 9, dialogues: [
+const adminScene: Scene = { id: "admin-users", step: 8, dialogues: [
   { id: "admin-search", title: "User directory", body: "Filter users by email, role and account status. Try a filter and click Search, or click Next to move on.", anchor: "admin.search", action: "G03", kind: "read" },
   { id: "admin-audit-tab", title: "Check the audit logs", body: "Every sign-in and account change is recorded. Click Audit Logs to see the records.", anchor: "admin.tab.audit", action: "G03", kind: "act" },
 ] };
-const auditScene: Scene = { id: "admin-audit", step: 10, dialogues: [
-  { id: "audit-list", title: "System audit logs", body: "Archive status comes from the records returned by the backend.", anchor: "audit.list", action: "G07", kind: "end" },
+const auditScene: Scene = { id: "admin-audit", step: 9, dialogues: [
+  { id: "audit-list", title: "System audit logs", body: "Archive status comes from the records returned by the backend.", anchor: "audit.list", action: "G07", kind: "read" },
+  { id: "switch-support", title: "Now the support side", body: "That's the administrator section! Click the avatar at the top right and switch to Ethan to see what support staff can view.", anchor: "portal.avatar", action: "G03", kind: "act" },
 ] };
 
 type User = { id: string; email: string; full_name: string; status: string; role: string };
@@ -91,19 +92,20 @@ function IdentityLookup({ initial }: { initial?: string }) {
   </>;
 }
 
-const staffDetails: Scene = { id: "staff-details", step: 8, dialogues: [
-  { id: "staff-read-only", title: "Read only", body: "Staff can only view permitted, masked details. Click the avatar at the top right, then switch to Belle to see the administrator features.", anchor: "portal.avatar", action: "G07", kind: "act" },
+const staffDetails: Scene = { id: "staff-details", step: 11, dialogues: [
+  { id: "staff-read-only", title: "Read only", body: "Staff only see masked details: part of the name and email, the account status, and no balance. They can't change anything either. That's the end of the tour!", anchor: "staff.details", action: "G07", kind: "end" },
 ] };
 
 function CustomerDetail({ id }: { id: string }) {
   const result = useData<Customer>("/api/portal/staff/customers/" + id);
+  const detailsAnchor = useTourAnchor<HTMLElement>("staff.details");
   useTourScene(result?.data ? staffDetails : undefined);
   if (result?.error) return <p role="alert">{result.error instanceof ApiError && result.error.status === 404 ? "No matching record." : message(result.error)}</p>;
   if (!result?.data) return <p role="status">Loading customer…</p>;
   const customer = result.data;
   return <div className="management-columns">
     <Table labels={["Customer ID", "Name", "Account status"]}><tr><td><code>{customer.id}</code></td><td>{customer.masked_name}</td><td>{customer.status}</td></tr></Table>
-    <section className="identity-details stack"><h2>Identity details</h2>
+    <section ref={detailsAnchor} className="identity-details stack"><h2>Identity details</h2>
       <div className="identity-heading"><Image src="/assets/pixel/identity-card.png" width={100} height={80} alt="" /><h3>{customer.masked_name}</h3></div>
       <dl className="identity-fields"><div><dt>Customer ID</dt><dd>{customer.id}</dd></div><div><dt>Email</dt><dd>{customer.masked_email}</dd></div>
         <div><dt>Account status</dt><dd>{customer.status}</dd></div><div><dt>Access level</dt><dd>Read only</dd></div></dl>
