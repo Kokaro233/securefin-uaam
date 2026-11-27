@@ -1,9 +1,4 @@
-# I put Caddy in front as the public entry. It gets the HTTPS certificate, and only testers with the shared login get through.
+# I put Caddy in front as the public entry. It gets the HTTPS certificate and passes everything to the web app.
 {$SITE_DOMAIN} {
-	basic_auth {
-		{$ACCESS_USER} {$ACCESS_HASH}
-	}
-	reverse_proxy web:3000 {
-		header_up -Authorization
-	}
+	reverse_proxy web:3000
 }
