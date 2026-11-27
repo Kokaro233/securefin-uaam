@@ -44,6 +44,12 @@ export function AuthForm({ initial }: { initial: Flow }) {
   const emailAnchor = useTourAnchor<HTMLInputElement>("email-verify.code");
   const continueAnchor = useTourAnchor<HTMLButtonElement>("mfa.continue");
   useTourScene(verified ? authSuccess : pending ? undefined : flow === "login" ? signIn : flow === "register" ? registration : flow === "verify-email" ? emailVerification : flow === "reset-password" ? passwordHelp : undefined);
+  // I turn off scroll restoring here. Otherwise a reload jumps back to the old scroll position and the card looks pushed up.
+  useEffect(() => {
+    history.scrollRestoration = "manual";
+    scrollTo(0, 0);
+    return () => { history.scrollRestoration = "auto"; };
+  }, []);
   useEffect(() => {
     if (!cooldown) return;
     const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
