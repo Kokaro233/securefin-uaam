@@ -258,7 +258,7 @@ These are all tests I ran myself as the developer. The independent security test
 
 ## Git history
 
-- Commits started on 2026-11-23, with 58 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 51 merge records).
+- Commits started on 2026-11-23, with 59 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 52 merge records).
 - Each feature or fix was done on its own `feat/*` or `fix/*` branch and merged into `main` with `--no-ff`, so the history clearly shows what each step did.
 - The code archive submitted to the lecturer includes `GIT_LOG.txt`, the full Git history exported with this command:
 

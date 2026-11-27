@@ -11,7 +11,7 @@ if ! swapon --show | grep -q /swapfile; then
 fi
 
 if ! command -v docker >/dev/null; then
-    curl -fsSL https://get.docker.com | sh
+    curl -fsSL --proto '=https' --tlsv1.2 https://get.docker.com | sh
 fi
 usermod -aG docker "${SUDO_USER:-ubuntu}"
 
