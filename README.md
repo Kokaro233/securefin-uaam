@@ -258,11 +258,10 @@ These are all tests I ran myself as the developer. The independent security test
 
 ## Git history
 
-- Commits started on 2026-11-23, with 53 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 44 merge records).
+- Commits started on 2026-11-23, with 53 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 46 merge records).
 - Each feature or fix was done on its own `feat/*` or `fix/*` branch and merged into `main` with `--no-ff`, so the history clearly shows what each step did.
-- The code archive submitted to the lecturer includes an export of the Git history.
-- This command exports the code, README, dependency manifests and Git history in one go, without any local keys:
+- The code archive submitted to the lecturer includes `GIT_LOG.txt`, the full Git history exported with this command:
 
 ```sh
-.venv/bin/python scripts/export_release.py --output OUTPUT_FOLDER
+git log --graph --date=iso > GIT_LOG.txt
 ```
