@@ -25,7 +25,7 @@ export function useTourContext(kind: TourContext["kind"] | undefined, mode?: Tou
 }
 
 type Box = { x: number; y: number; width: number; height: number };
-type Position = { bubble: Box; sprite: Box; welcome: Box; target?: Box; line?: string };
+type Position = { bubble: Box; sprite: Box; welcome: Box; target?: Box; line?: string; tail?: string };
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 const box = (element: Element): Box => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
 const visible = (element: HTMLElement) => element.isConnected && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
@@ -75,9 +75,30 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const startX = panel.x + (panel.x < r.x ? panel.width : 0), startY = panel.y + panel.height / 2;
   const endX = panel.x < r.x ? r.x - 6 : r.x + r.width + 6, endY = r.y + r.height / 2;
   const elbow = (startX + endX) / 2;
-  const companion = { ...idle, x: clampX(panel.x - size - 12, size), y: clampY(panel.y + panel.height * .35, size * 1199 / 1312) };
-  const safeCompanion = controls.every((item) => !overlap(companion, item)) && !overlap(companion, panel);
-  return { sprite: safeCompanion ? companion : idle, welcome, bubble: panel, target: r, line: `${startX},${startY} ${elbow},${startY} ${elbow},${endY} ${endX},${endY}` };
+  const companionHeight = idle.height;
+  const nearby = [
+    ...[0, .5, 1].flatMap((offset) => [
+      { x: panel.x + panel.width + 24, y: panel.y + (panel.height - companionHeight) * offset },
+      { x: panel.x - size - 24, y: panel.y + (panel.height - companionHeight) * offset },
+      { x: panel.x + (panel.width - size) * offset, y: panel.y + panel.height + 24 },
+      { x: panel.x + (panel.width - size) * offset, y: panel.y - companionHeight - 24 },
+    ]),
+    idle,
+  ].map((p) => ({ ...idle, x: clampX(p.x, size), y: clampY(p.y, companionHeight) }));
+  const distance = (p: Box) => Math.hypot(p.x + size / 2 - panel.x - panel.width / 2, p.y + companionHeight / 2 - panel.y - panel.height / 2);
+  const companion = nearby.filter((p) => !overlap(p, panel) && !overlap(p, r) && controls.every((item) => !overlap(p, item)))
+    .sort((a, b) => distance(a) - distance(b))[0] ?? idle;
+  const head = { x: companion.x + size / 2, y: companion.y + companionHeight * .22 };
+  const horizontal = companion.x >= panel.x + panel.width || companion.x + size <= panel.x;
+  const baseX = horizontal ? (head.x > panel.x + panel.width / 2 ? panel.x + panel.width - 2 : panel.x + 2)
+    : Math.max(panel.x + 24, Math.min(head.x, panel.x + panel.width - 24));
+  const baseY = horizontal ? Math.max(panel.y + 24, Math.min(head.y, panel.y + panel.height - 24))
+    : (head.y > panel.y + panel.height / 2 ? panel.y + panel.height - 2 : panel.y + 2);
+  const length = Math.hypot(head.x - baseX, head.y - baseY) || 1;
+  const tip = { x: baseX + (head.x - baseX) / length * Math.min(36, length), y: baseY + (head.y - baseY) / length * Math.min(36, length) };
+  const tail = horizontal ? `${baseX},${baseY - 10} ${tip.x},${tip.y} ${baseX},${baseY + 10}`
+    : `${baseX - 10},${baseY} ${tip.x},${tip.y} ${baseX + 10},${baseY}`;
+  return { sprite: companion, welcome, bubble: panel, target: r, tail, line: `${startX},${startY} ${elbow},${startY} ${elbow},${endY} ${endX},${endY}` };
 }
 
 export function CipherProvider({ children }: { children: ReactNode }) {
@@ -139,7 +160,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       <span className="welcome-tail" aria-hidden="true" />
     </section>}
     {active && position.target && position.line && <svg className="cipher-guidance" aria-hidden="true">
-      <polygon className="cipher-tail" points={`${position.bubble.x + 24},${position.bubble.y + position.bubble.height - 12} ${position.bubble.x - 16},${position.bubble.y + position.bubble.height + 18} ${position.bubble.x + 12},${position.bubble.y + position.bubble.height - 32}`} />
+      {position.tail && <polygon className="cipher-tail" points={position.tail} />}
       <rect x={position.target.x - 5} y={position.target.y - 5} width={position.target.width + 10} height={position.target.height + 10} rx="8" />
       <polyline points={position.line} />
       <circle cx={position.line.split(" ").at(-1)!.split(",")[0]} cy={position.line.split(" ").at(-1)!.split(",")[1]} r="3.5" />
