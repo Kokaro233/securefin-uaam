@@ -1,5 +1,5 @@
 from datetime import timedelta
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -7,9 +7,8 @@ from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException
 
 from app.api.dependencies import Actor
-from app.api.v1.admin import AdminAction, RoleChange, StatusChange
+from app.api.v1.admin import AdminAction, AuditPage, RoleChange, StatusChange, UserPage
 from app.api.v1.auth import Result, limit
-from app.api.v1.schemas import PageParams
 from app.api.v1.sessions import bearer, service, unavailable
 from app.api.v1.step_up import StepUp
 from app.integrations.redis.sessions import SessionUnavailable
@@ -141,13 +140,11 @@ async def customer(actor_id: str, context: Context):
 
 
 @router.get("/admin/users")
-async def users(context: Context, params: Annotated[PageParams, Query()], email: str | None = None,
-                role: Literal["Customer", "Support_Staff", "System_Admin"] | None = None,
-                status: Literal["ACTIVE", "DISABLED", "PENDING_EMAIL", "MFA_ENROLLMENT_REQUIRED"] | None = None):
+async def users(context: Context, params: Annotated[UserPage, Query()]):
     demo, ctx = context
     demo.permit(ctx, Permission.LIST_USERS)
-    rows = [actor_view(row) for row in ctx.state["actors"] if (not email or row["email"] == email.lower())
-            and (not role or row["role"] == role) and (not status or row["status"] == status)]
+    rows = [actor_view(row) for row in ctx.state["actors"] if (not params.email or row["email"] == params.email.lower())
+            and (not params.role or row["role"] == params.role) and (not params.status or row["status"] == params.status)]
     offset = (params.page - 1) * params.size
     return {"data": rows[offset:offset + params.size], "page": params.page, "size": params.size, "total": len(rows)}
 
@@ -160,10 +157,10 @@ async def user(actor_id: UUID, context: Context):
 
 
 @router.get("/admin/audit-events")
-async def events(context: Context, params: Annotated[PageParams, Query()], request_id: UUID | None = None):
+async def events(context: Context, params: Annotated[AuditPage, Query()]):
     demo, ctx = context
     demo.permit(ctx, Permission.VIEW_AUDIT)
-    rows = [row for row in reversed(ctx.state["events"]) if not request_id or row["request_id"] == str(request_id)]
+    rows = [row for row in reversed(ctx.state["events"]) if not params.request_id or row["request_id"] == str(params.request_id)]
     offset = (params.page - 1) * params.size
     selected = rows[offset:offset + params.size]
     if selected:

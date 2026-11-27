@@ -46,6 +46,12 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
   const scene = useMemo(() => {
     if (!data) return undefined;
     const base = tab === "sign-in-methods" ? methodsScene : tab === "sessions" ? sessionsScene : activityScene;
+    // In Demo Mode, Ethan and Belle get here after Nat's tour, so I just show a short reminder instead of the whole thing again.
+    if (demo && person.role !== "Customer") {
+      const workspace = person.role === "Support_Staff" ? "Identity Lookup" : "Access Management";
+      return { id: "security-repeat", dialogues: [{ id: "security-same", title: "Same as before.", anchor: base.dialogues[0].anchor, action: "G03", kind: "act" as const,
+        body: `Account Security works the same for every role, just like you saw with Nat. Click ${workspace} on the left to continue the tour.` }] };
+    }
     if (tab === "activity" && demo) return { ...base, dialogues: [...base.dialogues.map((dialogue) => ({ ...dialogue, kind: "read" as const })),
       { id: "switch-staff", title: "Switch demo account", body: "That wraps up the customer section! Click the avatar at the top right and switch to Ethan to see what staff can view.", anchor: "portal.avatar", action: "G03", kind: "act" as const }] };
     if (tab !== "sessions" || !Array.isArray(data)) return base;
@@ -57,7 +63,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
         : demo ? "Try Revoke on any one other session and confirm it. You don't need to remove them all. The current session stays active. You can also click Next to skip this example."
         : "Revoke only a session you don't recognise or no longer use. You don't need to remove them all. The current session stays active. Click Next to continue.",
     } : dialogue), { id: "05C", title: "See the record", body: "Click Security Activity to review your security history.", anchor: "security.tab.activity", action: "G03", kind: "act" as const }] };
-  }, [data, tab, demo, sessionRevoked]);
+  }, [data, tab, demo, sessionRevoked, person.role]);
   useTourScene(scene);
 
   useEffect(() => {
