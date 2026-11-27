@@ -34,3 +34,6 @@ button.cipher-link:disabled{opacity:.35;background:none}
 @media(max-width:759px){.cipher-welcome{position:relative!important;left:auto!important;top:auto!important;width:calc(100% - 144px)!important;min-width:200px;margin:0 120px 24px 16px;padding:20px}.cipher-welcome h2{font-size:17px}.cipher-welcome p{font-size:14px}.cipher-welcome .welcome-tail{left:auto;right:-20px;bottom:20px;transform:rotate(-90deg)}}
 
 .cipher-sprite:has(canvas[data-ready=true]) img{visibility:hidden}
+.cipher-demo-invite{position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);padding:16px 28px;min-height:0;width:max-content;pointer-events:auto;font-size:18px;color:#f7f4ff}
+.cipher-demo-invite .welcome-tail{position:absolute;width:24px;height:20px;left:calc(50% - 12px);bottom:-14px;background:#c9b6ef;clip-path:polygon(0 0,100% 0,50% 100%);z-index:-2}
+.cipher-demo-invite .welcome-tail:after{content:"";position:absolute;inset:2px;background:#2b2f50;clip-path:polygon(0 0,100% 0,50% 100%)}

@@ -30,13 +30,13 @@ const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.width, b.x + b.
 const box = (element: Element): Box => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
 const visible = (element: HTMLElement) => element.isConnected && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
 
-function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, active: boolean): Position {
+function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, active: boolean, demo: boolean): Position {
   const view = innerWidth < 760 ? window.visualViewport : undefined;
   const vw = view?.width ?? innerWidth, vh = view?.height ?? innerHeight;
   const ox = view?.offsetLeft ?? 0, oy = view?.offsetTop ?? 0;
   const mobile = vw < 760, auth = !!document.querySelector(".auth-layout");
   const verification = !!document.querySelector("[data-auth-view=verification]");
-  const size = mobile ? 112 : verification ? Math.min(250, vw * .2) : auth ? Math.min(440, vw * .32) : 220;
+  const size = mobile ? (demo ? 144 : 112) : verification ? Math.min(250, vw * .2) : auth ? Math.min(440, vw * .32) : demo ? Math.min(340, vw * .25) : 220;
   const clampX = (x: number, width: number) => Math.max(ox + 16, Math.min(x, ox + vw - width - 16));
   const clampY = (y: number, height: number) => Math.max(oy + 16, Math.min(y, oy + vh - height - 16));
   const controls = [...document.querySelectorAll<HTMLElement>("main input, main button, main select, main a, .sidebar a, .sidebar button, .topbar a, .topbar button")].filter(visible).map(box);
@@ -102,7 +102,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
     let queued = false, live = true;
     function measure() {
       setModalOpen(!!document.querySelector("dialog[open]"));
-      const next = locate(dialogue ? anchors.current.get(dialogue.anchor) : undefined, bubble.current, active);
+      const next = locate(dialogue ? anchors.current.get(dialogue.anchor) : undefined, bubble.current, active, context?.mode === "demo");
       setPosition((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
     }
     function update() {
@@ -118,7 +118,7 @@ export function CipherProvider({ children }: { children: ReactNode }) {
     visualViewport?.addEventListener("resize", update); visualViewport?.addEventListener("scroll", update);
     measure();
     return () => { live = false; observer.disconnect(); mutations.disconnect(); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); visualViewport?.removeEventListener("resize", update); visualViewport?.removeEventListener("scroll", update); };
-  }, [dialogue, active, revision]);
+  }, [dialogue, active, revision, context?.mode]);
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) { setEnabled(false); setProgress({ scene: "", index: 0 }); }
@@ -156,6 +156,10 @@ export function CipherProvider({ children }: { children: ReactNode }) {
       </footer>
     </section>}
     <div className="cipher-position" style={{ left: position.sprite.x, top: position.sprite.y, width: position.sprite.width }} hidden={modalOpen || confirm}>
+      {context?.mode === "demo" && !enabled && <button type="button" className="cipher-bubble cipher-demo-invite" onClick={() => setConfirm(true)}>
+        Click me!
+        <span className="welcome-tail" aria-hidden="true" />
+      </button>}
       <button ref={trigger} type="button" className="cipher-character" aria-label={enabled ? "Pause or end security tour" : "Start security tour"}
         title={enabled ? "Pause or end security tour" : "Start security tour"} onClick={() => setConfirm(true)}>
         <CipherSprite action={active && position.target ? dialogue?.action : "G01"} />
