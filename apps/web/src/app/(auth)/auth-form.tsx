@@ -71,7 +71,7 @@ export function AuthForm({ initial }: { initial: Flow }) {
     const data = new FormData(form), address = String(data.get("email") ?? "").trim();
     const body = Object.fromEntries(data);
     if (["verify-email", "reset-password"].includes(flow) && data.get("confirm_password") !== data.get("password")) {
-      setError("Check the fields and try again."); return;
+      setError("The passwords do not match."); return;
     }
     delete body.confirm_password;
     setBusy(true); setError(""); setNotice("");
