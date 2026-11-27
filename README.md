@@ -155,6 +155,15 @@ Browser ──HTTPS──▶ Web server ──TLS 1.3──▶ Gateway ──Doc
 
 Open https://securefin.asia, register with your own email and enter the code you receive. Then scan the QR code on the page with an authenticator app on your phone (for example Google Authenticator or Microsoft Authenticator). From then on, every sign-in needs the 6-digit code from the app.
 
+**How to use the website**
+
+1. Register and sign in as described above. Save the recovery codes shown at the end of registration.
+2. After signing in, a "Choose your experience" window pops up. Select **Demo Mode** and click **Continue**.
+3. Click the small character **Cipher** in the bottom-right corner, then click **Start tour**.
+4. Cipher guides you step by step and points at the part of the page he is talking about. On a normal step, read it and click the glowing **Next** button. When he says **Your turn!**, do what he points at (for example click a tab), and the tour moves on by itself.
+5. In the middle of the tour he asks you to switch accounts. Click the avatar in the top-right corner, pick **Ethan · Support Staff**, and later **Belle · System Admin**, to see what each role can and cannot do.
+6. Click Cipher at any time to pause or end the tour.
+
 **Running locally**
 
 1. Start the backend, including the TLS gateway and the mail program:
@@ -249,7 +258,7 @@ These are all tests I ran myself as the developer. The independent security test
 
 ## Git history
 
-- Commits started on 2026-11-23, with 50 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 41 merge records).
+- Commits started on 2026-11-23, with 53 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 44 merge records).
 - Each feature or fix was done on its own `feat/*` or `fix/*` branch and merged into `main` with `--no-ff`, so the history clearly shows what each step did.
 - The code archive submitted to the lecturer includes an export of the Git history.
 - This command exports the code, README, dependency manifests and Git history in one go, without any local keys:
