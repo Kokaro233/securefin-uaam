@@ -6,7 +6,7 @@ WORKDIR /srv/api
 
 COPY pyproject.toml alembic.ini requirements.lock ./
 RUN apk add --no-cache --upgrade "libcrypto3>=3.5.9-r1" "libssl3>=3.5.9-r1" "zlib>=1.4-r0" \
-    && python -m pip install --require-hashes -r requirements.lock
+    && python -m pip install --only-binary :all: --require-hashes -r requirements.lock
 COPY app ./app
 COPY alembic ./alembic
 RUN python -m pip install --no-deps --no-build-isolation . \
