@@ -16,7 +16,8 @@ const staffScene: Scene = { id: "staff-lookup", step: 8, dialogues: [
   { id: "staff-search", title: "Identity Lookup", body: "Enter a customer ID to look up permitted details.", anchor: "staff.search", action: "G03", kind: "act" },
 ] };
 const adminScene: Scene = { id: "admin-users", step: 9, dialogues: [
-  { id: "admin-search", title: "User directory", body: "Filter users by email, role and account status.", anchor: "admin.search", action: "G03", kind: "act" },
+  { id: "admin-search", title: "User directory", body: "Filter users by email, role and account status. Try a filter and click Search, or click Next to move on.", anchor: "admin.search", action: "G03", kind: "read" },
+  { id: "admin-audit-tab", title: "Check the audit logs", body: "Every sign-in and account change is recorded. Click Audit Logs to see the records.", anchor: "admin.tab.audit", action: "G03", kind: "act" },
 ] };
 const auditScene: Scene = { id: "admin-audit", step: 10, dialogues: [
   { id: "audit-list", title: "System audit logs", body: "Archive status comes from the records returned by the backend.", anchor: "audit.list", action: "G07", kind: "end" },
@@ -111,12 +112,13 @@ function CustomerDetail({ id }: { id: string }) {
 }
 
 export function AdminWorkspace({ section = "users", id }: { section?: string; id?: string }) {
+  const auditTab = useTourAnchor<HTMLAnchorElement>("admin.tab.audit");
   return <Portal needs="list_users">{() => <>
     <div className="management-heading"><h1>Access Management</h1><span className="badge">System Admin</span></div>
     <p className="muted">Manage user access, active sessions and security audit records.</p>
     <nav className="management-tabs" aria-label="Access management">
       {[["users", "Users"], ["sessions", "Sessions"], ["audit", "Audit Logs"]].map(([path, label]) =>
-        <Link key={path} href={"/admin/" + path} aria-current={section === path ? "page" : undefined}>{label}</Link>)}
+        <Link key={path} ref={path === "audit" ? auditTab : undefined} href={"/admin/" + path} aria-current={section === path ? "page" : undefined}>{label}</Link>)}
     </nav>
     {section === "audit" ? <AuditLog /> : id ? <UserDetail key={id} id={id} /> : <AdminDirectory sessions={section === "sessions"} />}
   </>}</Portal>;
