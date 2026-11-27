@@ -70,11 +70,14 @@ def test_demo_scope_switch_proof_and_parent_revocation(monkeypatch):
             staff_headers = a | {"x-securefin-demo-session": staff["token"]}
             found = (await client.get("/v1/demo/staff/customers/CUS-1001", headers=staff_headers)).json()["data"]
             assert found["masked_name"] == "N***" and "balance" not in found
+            listed = (await client.get("/v1/demo/staff/customers", headers=staff_headers)).json()
+            assert [row["code"] for row in listed["data"]] == ["CUS-1001", "CUS-1002", "CUS-1003", "CUS-1004", "CUS-1005"]
+            assert all("balance" not in row and row["masked_name"].endswith("***") for row in listed["data"])
             assert (await client.get("/v1/demo/admin/users", headers=staff_headers)).status_code == 403
             assert (await client.get("/v1/demo/me/demo-account", headers=staff_headers)).status_code == 403
             admin = (await client.post("/v1/demo/switch", headers=staff_headers, json={"actor_id": belle["id"]})).json()["data"]
             admin_headers = a | {"x-securefin-demo-session": admin["token"]}
-            assert (await client.get("/v1/demo/admin/users", headers=admin_headers)).json()["total"] == 5
+            assert (await client.get("/v1/demo/admin/users", headers=admin_headers)).json()["total"] == 7
             filtered = await client.get("/v1/demo/admin/users?role=Customer&status=ACTIVE&page=1", headers=admin_headers)
             assert filtered.status_code == 200 and all(row["role"] == "Customer" for row in filtered.json()["data"])
             assert (await client.get("/v1/demo/admin/audit-events?request_id=" + str(uuid4()), headers=admin_headers)).json()["total"] == 0
