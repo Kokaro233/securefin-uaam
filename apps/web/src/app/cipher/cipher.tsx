@@ -130,6 +130,8 @@ export function CipherProvider({ children }: { children: ReactNode }) {
   }), []);
   const index = scene?.id === progress.scene ? progress.index : 0;
   const dialogue = scene?.dialogues[index];
+  // A customer in Normal Mode stops after Security Activity (step 7). In Demo Mode I carry on to the staff and admin
+  // steps, and the sign-in steps also show 10 because the role is not known before signing in.
   const total = context?.mode !== "demo" && context?.kind === "Customer" && scene?.step && scene.step >= 3 && scene.step <= 7 ? 7 : 10;
   const active = enabled && !!dialogue && !modalOpen && !confirm;
   const welcome = (!!scene?.welcome || ["sign-in", "register", "set-password"].includes(scene?.id ?? "")) && !enabled && !modalOpen && !confirm;

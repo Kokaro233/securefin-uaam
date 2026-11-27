@@ -80,7 +80,7 @@ function Panel({ person, tab, demo }: { person: Person; tab: Tab; demo: boolean 
   function password(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget, fields = new FormData(form);
-    if (fields.get("password") !== fields.get("confirmation")) { setFailure("Check the fields and try again."); return; }
+    if (fields.get("password") !== fields.get("confirmation")) { setFailure("The passwords do not match."); return; }
     setCandidate(String(fields.get("password"))); setDraft(""); setFailure(""); form.reset();
   }
   const summary = data && !Array.isArray(data) ? data : undefined;
