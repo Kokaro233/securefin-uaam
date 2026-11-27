@@ -88,8 +88,8 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const large = r.width * r.height > vw * vh * .35;
   const score = (p: Box) => overlap(p, r) * (large ? .2 : 20) + covered(p) + gap(p, r) * (auth ? .01 : 4) + (auth || overlap(p, r) ? 0 : crossing(p) * 20);
   const panel = candidates.sort((a, b) => score(a) - score(b))[0];
-  // If the viewport cannot fit a bubble safely, keep the sign-in form usable.
-  if (auth && controls.some((item) => overlap(panel, item) > 0)) return { sprite: idle, welcome, bubble: panel };
+  // If there is no safe spot for the bubble, I keep the sign-in form usable first. On a phone the form fills the screen, so I let it cover a bit.
+  if (auth && !mobile && controls.some((item) => overlap(panel, item) > 0)) return { sprite: idle, welcome, bubble: panel };
   const companionHeight = idle.height;
   const nearby = [
     ...[0, .5, 1].flatMap((offset) => [
@@ -156,6 +156,13 @@ export function CipherProvider({ children }: { children: ReactNode }) {
     measure();
     return () => { live = false; observer.disconnect(); mutations.disconnect(); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); visualViewport?.removeEventListener("resize", update); visualViewport?.removeEventListener("scroll", update); };
   }, [dialogue, active, revision, context?.mode]);
+  // On a phone the next target is often below the screen, so I scroll it into view when a step starts.
+  useEffect(() => {
+    const target = active && dialogue ? anchors.current.get(dialogue.anchor) : undefined;
+    if (!target || !visible(target)) return;
+    const r = target.getBoundingClientRect();
+    if (r.top < 80 || r.bottom > innerHeight - 40) target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [active, dialogue, revision]);
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) { setEnabled(false); setProgress({ scene: "", index: 0 }); }
