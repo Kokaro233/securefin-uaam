@@ -147,6 +147,7 @@ class Mfa:
                 ))
                 if recovery_record is None:
                     challenge.attempts += 1
+                    await record(session, request_id, "LOGIN_FAILED", subject_id=user.id, result="DENIED", operation="recovery_code")
                     return None
                 recovery_record.used_at = now
             else:
@@ -154,6 +155,7 @@ class Mfa:
                 step = matching_step(secret, code, credential.last_accepted_step, now)
                 if step is None:
                     challenge.attempts += 1
+                    await record(session, request_id, "LOGIN_FAILED", subject_id=user.id, result="DENIED", operation="totp")
                     return None
                 credential.last_accepted_step = step
             challenge.consumed_at = now

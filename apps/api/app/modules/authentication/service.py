@@ -101,10 +101,12 @@ class Authentication:
     async def login(self, email, password, request_id=None):
         async with self.database.transaction() as session:
             user = await session.scalar(select(User).where(User.email_normalized == email))
+            subject = user.id if user is not None else None
             eligible = user is not None and user.email_verified and user.status in VERIFIED
             encoded = user.password_hash if eligible else self.dummy_hash
             version = user.auth_version if eligible else None
         if not await self.password_work(self.verify, encoded, password) or not eligible:
+            await self.failed(subject, request_id)
             return None
         async with self.database.transaction() as session:
             user = await self.locked_user(session, email)
@@ -120,6 +122,11 @@ class Authentication:
             challenge_id, ticket = await self.challenges.issue(session, user, purpose)
             await record(session, request_id, "PASSWORD_VERIFIED", user.id, subject_id=user.id)
             return {"status": "MFA_PENDING", "purpose": purpose, "challenge_id": challenge_id, "ticket": ticket}
+
+    async def failed(self, subject_id, request_id):
+        # I also record failed sign-ins, so repeated password guessing shows up in the audit log.
+        async with self.database.transaction() as session:
+            await record(session, request_id, "LOGIN_FAILED", subject_id=subject_id, result="DENIED", operation="password")
 
     async def reset(self, email, token, password, request_id=None):
         encoded = await self.password_work(self.hasher.hash, password)

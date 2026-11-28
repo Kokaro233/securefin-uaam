@@ -2,7 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from os import environ
 from secrets import token_hex
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from app.integrations.database.session import postgres_url
 from app.main import app, lifespan
 from app.modules.email_verification.challenges import EMAIL_OTP, MFA_ENROLL, RESET
-from app.modules.identity.models import EmailChallenge, User
+from app.modules.identity.models import EmailChallenge, SecurityEvent, User
 
 
 class Inbox:
@@ -113,6 +113,13 @@ def test_authentication_lifecycle(monkeypatch, caplog):
             assert {k: v for k, v in invalid.json()["error"].items() if k != "request_id"} == {
                 k: v for k, v in absent.json()["error"].items() if k != "request_id"
             }
+            async with app.state.database.transaction() as session:
+                failed = (await session.scalars(select(SecurityEvent).where(
+                    SecurityEvent.event_type == "LOGIN_FAILED",
+                    SecurityEvent.request_id.in_([UUID(r.json()["error"]["request_id"]) for r in (invalid, absent)]),
+                ))).all()
+            assert sorted(event.subject_id == user.id for event in failed) == [False, True]
+            assert all(event.result == "DENIED" and event.metadata_redacted == {"operation": "password"} for event in failed)
             reset_requested = await post("password-reset/request", address)
             assert (await post("password-reset/request", {"email": missing})).json() == reset_requested.json()
             token = inbox.messages[-1][1]
