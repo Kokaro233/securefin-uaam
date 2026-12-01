@@ -258,10 +258,10 @@ These are all tests I ran myself as the developer. The independent security test
 
 ## Git history
 
-- Commits started on 2026-11-23, with 61 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 54 merge records).
+- Commits started on 2026-11-23, with 62 commits in total. Each feature or fix was done on its own branch and then merged back into `main` (there are another 55 merge records).
 - Each feature or fix was done on its own `feat/*` or `fix/*` branch and merged into `main` with `--no-ff`, so the history clearly shows what each step did.
-- The code archive submitted to the lecturer includes `GIT_LOG.txt`, the full Git history exported with this command:
+- The `Git_Log_Export` folder contains `GIT_LOG.txt`, an export of the Git history made with this command. The copy in the submitted code archive is exported again just before packing, so it includes every commit:
 
 ```sh
-git log --graph --date=iso > GIT_LOG.txt
+git log --graph --date=iso > Git_Log_Export/GIT_LOG.txt
 ```

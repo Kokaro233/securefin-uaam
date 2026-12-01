@@ -1,0 +1,729 @@
+*   commit a2006661667f770e17c6771c8513ec60386b7855
+|\  Author: Kokaro233
+| | Date:   2026-11-28 21:10:19 +0800
+| | 
+| |     Merge branch 'feat/log-failed-sign-ins'
+| | 
+| * commit 61be6155ca8e804b313d150d470b41dfba1d2f1d
+|/  Author: Kokaro233
+|   Date:   2026-11-28 21:10:19 +0800
+|   
+|       In this step, I made failed sign-ins leave an audit record too: a wrong password, authenticator code or recovery code is now logged as LOGIN_FAILED, without saving what was typed
+|   
+*   commit 4e19f8a1cba4c9e0b47e713e77241b350a4f1aaf
+|\  Author: Kokaro233
+| | Date:   2026-11-28 20:01:08 +0800
+| | 
+| |     Merge branch 'fix/hide-powered-by'
+| | 
+| * commit c0cd2b7ab4ec16ccd121c7d0851e541defb8ac72
+|/  Author: Kokaro233
+|   Date:   2026-11-28 20:01:08 +0800
+|   
+|       In this step, I stopped the website from sending the X-Powered-By header after the website scan, so it no longer tells visitors which framework it runs on
+|   
+*   commit ff20f3aeb431b1c9b311cb076b0ade4b310dd5c6
+|\  Author: Kokaro233
+| | Date:   2026-11-28 02:37:32 +0800
+| | 
+| |     Merge branch 'fix/dependency-install'
+| | 
+| * commit 31e21c0202bb7780651989d47b7139d5847a89c3
+|/  Author: Kokaro233
+|   Date:   2026-11-28 02:32:15 +0800
+|   
+|       In this step, I made dependency installs stricter after the code scan: the checks and images only install locked, hash-checked packages without running install scripts, and the server script downloads Docker over HTTPS only
+|   
+*   commit ef41550affac80157d10ff8c3a8d8e5b7e4efd97
+|\  Author: Kokaro233
+| | Date:   2026-11-28 02:18:56 +0800
+| | 
+| |     Merge branch 'fix/sign-in-tour-mascot'
+| | 
+| * commit 7ed6403849b8598d25e9e27a83af917e6b04cce2
+|/  Author: Kokaro233
+|   Date:   2026-11-28 02:18:56 +0800
+|   
+|       In this step, I made Cipher shrink into the space on the left during the sign-in tour, so the bubble no longer covers him
+|   
+*   commit 80c16b3ca140ecbe18693a520bf5087f9dc4bd92
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:38:42 +0800
+| | 
+| |     Merge branch 'feat/customer-directory'
+| | 
+| * commit 6cc77cab4f513d9d3d0b2db216314d93aa58c656
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:38:42 +0800
+|   
+|       In this step, I added a customer directory to the support page: Demo Mode now has five sample customers, CUS-1001 to CUS-1005, and staff can click any of them to see the masked details
+|   
+*   commit a12d8333412dd8b90b38ec1026443521813d580f
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:38:42 +0800
+| | 
+| |     Merge branch 'chore/mascot-manifest'
+| | 
+| * commit 3aae5466d663a439e19a85fcba83f4adfc911a5e
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:38:42 +0800
+|   
+|       In this step, I removed the unused source paths from the mascot's animation manifest
+|   
+*   commit e241063cf3086134939c0af58fcbb5029d96423a
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:38:42 +0800
+| | 
+| |     Merge branch 'fix/web-session-test'
+| | 
+| * commit 4521f166bf74ecd4092fd4759ef39d9026c86b08
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:38:42 +0800
+|   
+|       In this step, I updated the web session test, because the session route now also checks the user's role
+|   
+*   commit ea84de100019409e453c08f07572ec2860946725
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:24:46 +0800
+| | 
+| |     Merge branch 'feat/tour-support-step'
+| | 
+| * commit 45f118f9a6fdebab09dd36be8a12b58a8bcc6faa
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:24:46 +0800
+|   
+|       In this step, I added step 11 to the tour: after the admin pages, Cipher asks you to switch to Ethan and look up a customer, so the support staff page is no longer skipped
+|   
+*   commit 36e6b76a20651dee377d5d1969cdec7837af3100
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:19:44 +0800
+| | 
+| |     Merge branch 'chore/tidy-repo'
+| | 
+| * commit 78446e843dd5940103a8dc2a2ce62255e813ae73
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:19:44 +0800
+|   
+|       In this step, I tidied up the repository: I removed the old docker-compose.yml and updated the README to show how the Git log is exported
+|   
+*   commit 9481fe5c2325e26e816fb6c29428b138e016e260
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:18:52 +0800
+| | 
+| |     Merge branch 'fix/center-verification'
+| | 
+| * commit faf5c65c3410a060585e3c6ea5bb52e494d2a7eb
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:18:52 +0800
+|   
+|       In this step, I centred the authenticator and sign-in success pages, which were being pushed left by the sign-in page's spacing
+|   
+*   commit 73d547a7479a99f5dac0eb95ab626bb9dc71f6ef
+|\  Author: Kokaro233
+| | Date:   2026-11-28 01:09:32 +0800
+| | 
+| |     Merge branch 'docs/readme-usage'
+| | 
+| * commit 0fcb8244d14db2e10dc163bceec706aeb2e70169
+|/  Author: Kokaro233
+|   Date:   2026-11-28 01:09:32 +0800
+|   
+|       In this step, I added how to use the website to the README: Demo Mode, the Cipher tour and switching roles
+|   
+*   commit e9f1de486e5e1541324a51b46bf6fe1a46cd8383
+|\  Author: Kokaro233
+| | Date:   2026-11-28 00:53:53 +0800
+| | 
+| |     Merge branch 'docs/readme'
+| | 
+| * commit 4a38b928ebdc32c8280254dcdf897f0691ba8054
+|/  Author: Kokaro233
+|   Date:   2026-11-28 00:53:53 +0800
+|   
+|       In this step, I wrote the README for Q3.3: setup, configuration, key storage, TLS and how to run the prototype
+|   
+*   commit fb405f8621500c5a2099b6ebbafeea73c6ff68d1
+|\  Author: Kokaro233
+| | Date:   2026-11-28 00:53:53 +0800
+| | 
+| |     Merge branch 'fix/mobile-tour'
+| | 
+| * commit f61825af86614eea54cb39555cdc5abf235c0b5b
+|/  Author: Kokaro233
+|   Date:   2026-11-28 00:53:45 +0800
+|   
+|       In this step, I made the tour work on phones: it scrolls each step's target into view, and the bubble can show on the sign-in page
+|   
+*   commit 6fcb98a135230b3cc268743460f0605ca2787118
+|\  Author: Kokaro233
+| | Date:   2026-11-27 22:38:56 +0800
+| | 
+| |     Merge branch 'fix/open-test-site'
+| | 
+| * commit 338780284d0605acdaf49bf10a110e43d6702bd4
+|/  Author: Kokaro233
+|   Date:   2026-11-27 22:38:56 +0800
+|   
+|       In this step, I removed the shared password gate from the test site so teammates can open it directly
+|   
+*   commit a26fe973b717cb4f356c3c02618704564560e082
+|\  Author: Kokaro233
+| | Date:   2026-11-27 17:19:14 +0800
+| | 
+| |     Merge branch 'fix/admin-tour-and-login-balance'
+| | 
+| * commit fadd40d8e19c00c252f551d461f1578a08e777a0
+| | Author: Kokaro233
+| | Date:   2026-11-27 17:19:04 +0800
+| | 
+| |     I made the Next and Finish buttons in the tour glow.
+| |     
+| |     First-time users can now see what to click. If the computer is set to reduce motion, the button keeps its highlight without pulsing.
+| | 
+| * commit ad1a4b9a66b1658f70d451122f512f2fafb8b2a0
+| | Author: Kokaro233
+| | Date:   2026-11-27 17:19:04 +0800
+| | 
+| |     I centred the sign-in card between the top bar and the footer.
+| |     
+| |     It no longer moves down by a fixed distance, so it stays balanced on large screens instead of touching the bottom.
+| | 
+| * commit b6a71c7d096d51285aa4085aa474b51f753703f6
+| | Author: Kokaro233
+| | Date:   2026-11-27 17:19:04 +0800
+| | 
+| |     I made the administrator tour say where to go next at step 9.
+| |     
+| |     It first explains the user filters, with Next to skip, then points at the Audit Logs tab, which leads to step 10.
+| | 
+* | commit a35f35fce455024ea07e8e406b33419f5783ff58
+|\| Author: Kokaro233
+| | Date:   2026-11-27 17:19:14 +0800
+| | 
+| |     Merge branch 'feat/server-deploy'
+| | 
+| * commit 40d4aa7f1c2866858f226e9c694815414a42dd39
+| | Author: Kokaro233
+| | Date:   2026-11-27 16:35:42 +0800
+| | 
+| |     I changed the image security patches to minimum versions.
+| |     
+| |     Alpine replaced the exact patch releases I had pinned, so a fresh build failed. The images now require at least those patched versions and accept newer ones.
+| | 
+| * commit 735828273e67ee4a4ce57048b9eda834f88f73b6
+|/  Author: Kokaro233
+|   Date:   2026-11-27 16:30:52 +0800
+|   
+|       In this step, I added a test deployment for a cloud server. The web app now builds as a production image behind an entry that gets its own HTTPS certificate, and only testers with the shared login can get through. The database, Redis and backend API stay private, and every secret is generated on the server itself.
+|   
+*   commit 5b9efa190ec0f7ae9afd14f4862d76ebdfe28f0e
+|\  Author: Kokaro233
+| | Date:   2026-11-27 14:16:03 +0800
+| | 
+| |     Merge branch 'fix/clearer-messages'
+| | 
+| * commit fb3c82bb8ec1ad0058e1587611862c772597c36c
+| | Author: Kokaro233
+| | Date:   2026-11-27 14:12:04 +0800
+| | 
+| |     I made the password mismatch message clearer and explained the tour step count.
+| |     
+| |     When the two new passwords differ, the form now says so instead of asking the user to check the fields. I also noted why a customer's tour has 7 steps while Demo Mode has 10.
+| | 
+| * commit 6b2fe8b8e2ebe35beb9d37dd5d6b75a1a205d4e6
+|/  Author: Kokaro233
+|   Date:   2026-11-27 14:06:49 +0800
+|   
+|       I marked the login page on the server so the sign-in card keeps its place.
+|       
+|       The page now tells the browser it is the login page when it is first sent, so the card's position no longer depends on the browser working it out after loading.
+|   
+*   commit ea02a0cb456cf653429373a85b7bd6b81689e6ed
+|\  Author: Kokaro233
+| | Date:   2026-11-27 13:38:36 +0800
+| | 
+| |     Merge branch 'fix/login-scroll-reset'
+| | 
+| * commit fb5c831741a41eee42a655431fdb5f9e6058a392
+|/  Author: Kokaro233
+|   Date:   2026-11-27 13:38:36 +0800
+|   
+|       I kept the sign-in card in place when the login page is reloaded.
+|       
+|       The browser no longer restores an old scroll position on the login page, so the card stays lower instead of jumping back up after a refresh.
+|   
+*   commit ad760636d8622afbbd714ce29c83a5b7eab600d3
+|\  Author: Kokaro233
+| | Date:   2026-11-27 13:33:27 +0800
+| | 
+| |     Merge branch 'fix/login-card-lower'
+| | 
+| * commit b202dde0b34ca8a975ccd92fa9b9fc8fd5b092d7
+| | Author: Kokaro233
+| | Date:   2026-11-27 13:32:38 +0800
+| | 
+| |     I moved the sign-in card further down the login page.
+| |     
+| |     The card now sits lower below the top bar, so it no longer looks pushed up against it.
+| | 
+| * commit d7d507169df255582f4ca9cf9198fc2714c99c86
+| | Author: Kokaro233
+| | Date:   2026-11-27 13:32:38 +0800
+| | 
+| |     I stopped Cipher repeating the Account Security tour for Ethan and Belle.
+| |     
+| |     After the customer tour, staff and administrators in Demo Mode see one short reminder that Account Security works the same way, then return to their own workspace.
+| | 
+| * commit 464b07134d0c242d18a7bfd06ca7c3f154eb0896
+|/  Author: Kokaro233
+|   Date:   2026-11-27 13:32:38 +0800
+|   
+|       I fixed the administrator filters in Demo Mode.
+|       
+|       Filtering users by email, role or status, or audit records by request ID, no longer returns an error. Demo Mode now accepts the same filters as the normal administrator pages.
+|   
+*   commit 6685914dae3c9fe5709ae77f56b8debf52c75b75
+|\  Author: Kokaro233
+| | Date:   2026-11-27 10:26:01 +0800
+| | 
+| |     Merge branch 'fix/login-card-position'
+| | 
+| * commit fc5173e946f034df9e48bcc40a7652ee7a19db09
+|/  Author: Kokaro233
+|   Date:   2026-11-27 10:26:01 +0800
+|   
+|       I moved the sign-in panel a little lower and further left.
+|   
+*   commit 03dafc2cbca9e2a15e92189f62e795a3d5ec8dc5
+|\  Author: Kokaro233
+| | Date:   2026-11-27 10:21:47 +0800
+| | 
+| |     Merge branch 'fix/tour-connectors'
+| | 
+| * commit f297ee20ec820e421e474dbb1ba0363f99ff5bf8
+|/  Author: Kokaro233
+|   Date:   2026-11-27 10:21:26 +0800
+|   
+|       I fixed the guided tour so Cipher's bubbles and lines no longer cover the page.
+|       
+|       The guide lines now stop at the edge of the highlighted item instead of running through its text, and the bubble and Cipher look for nearby free space below the top bar. The Sign-in Methods step no longer disappears, and restarting the tour in Demo Mode no longer creates an extra session. Sessions show when they signed in, each tour step shows which part you are on, and the development badge no longer covers Sign out. I walked through the whole customer tour in the browser and all 12 local checks passed.
+|   
+*   commit 257f0e5ce0767961fae2e611d22df4deb46ef850
+|\  Author: Kokaro233
+| | Date:   2026-11-27 08:51:32 +0800
+| | 
+| |     Merge branch 'fix/cipher-follow-guide'
+| | 
+| * commit 4689acff7a3faeb83f3fe7474285b0d1e90a63f0
+|/  Author: Kokaro233
+|   Date:   2026-11-27 08:51:31 +0800
+|   
+|       I made Cipher fly beside the guide instead of staying in the corner.
+|       
+|       I kept the larger demo size, checked nearby positions to avoid buttons and inputs, and pointed the speech bubble tail toward Cipher. I checked the customer role guide in the browser. Lint and the production build passed.
+|   
+*   commit 7ecb1cedc2f1464a0b1ae2613274276548c095df
+|\  Author: Kokaro233
+| | Date:   2026-11-27 08:50:20 +0800
+| | 
+| |     Merge branch 'fix/demo-cipher-size'
+| | 
+| * commit 34afce4a5c59dbb8ee8e6bcadb4a5ad07994033b
+|/  Author: Kokaro233
+|   Date:   2026-11-27 08:50:20 +0800
+|   
+|       I made Cipher bigger in demo mode and added a Click me! bubble.
+|       
+|       The default bubble sits above Cipher and opens the tour prompt when clicked. It stays hidden during the guided tour and while a dialog is open. Lint and the production build passed.
+|   
+*   commit b555794f5cac8a432d5e4d5a6650567b39b768fe
+|\  Author: Kokaro233
+| | Date:   2026-11-27 08:48:54 +0800
+| | 
+| |     Merge branch 'fix/verification-centering'
+| | 
+| * commit c7c54eae0a65397b61380f84d53fd9a9497f1ff2
+|/  Author: Kokaro233
+|   Date:   2026-11-27 08:48:54 +0800
+|   
+|       I centered the verification panels vertically instead of leaving them near the top.
+|       
+|       The shared layout covers email codes, authenticator setup, recovery codes and verification success. I used equal space above and below the panels and kept long forms scrollable. The production build passed.
+|   
+*   commit 09fd0da286a820c52b9552b21180865528f69288
+|\  Author: Kokaro233
+| | Date:   2026-11-27 08:47:52 +0800
+| | 
+| |     Merge branch 'fix/login-layout'
+| | 
+| * commit 944039a612f4163b9898e223d454eff90db34438
+|/  Author: Kokaro233
+|   Date:   2026-11-27 08:47:52 +0800
+|   
+|       I moved the login panel left and down and placed Cipher's welcome bubble above his head.
+|       
+|       I centered the bubble tail over Cipher and kept the small-screen layout. Lint and the production build passed. The updated login layout still needs a browser visual check.
+|   
+*   commit ef8a25a9356569b00d659f73d9d3462868ddc71d
+|\  Author: Kokaro233
+| | Date:   2026-11-27 01:16:39 +0800
+| | 
+| |     Merge branch 'feat/demo-experience'
+| | 
+| * commit 537788ac899306198f7a7f5ebd89ed582f7c3b8b
+|/  Author: Kokaro233
+|   Date:   2026-11-27 01:16:35 +0800
+|   
+|       I added demo mode so I can explore all three roles after signing in.
+|       
+|       I can switch between Nat, Ethan and Belle from the avatar menu to see the customer, staff and administrator pages. Demo data and permissions stay in my own sandbox. When I return to normal mode, I am still using my original account.
+|       
+|       I separated the incorrect account or password message from verification code errors, added a retry option for workspace loading, and made the authenticator setup steps clearer: scan the QR code, confirm the app's code and save the recovery codes. Scanning alone does not complete setup.
+|       
+|       I ran 40 backend tests, 10 local web checks and 19 real HTTPS integration checks. Lint and the production build passed. In the browser, I checked Ethan's masked customer lookup, Belle's five demo users and the return to my real customer account. Independent Q4 testing is still pending.
+|   
+*   commit 0cdc19525a0f900ab2f85fe6172f66509e7de905
+|\  Author: Kokaro233
+| | Date:   2026-11-26 01:16:09 +0800
+| | 
+| |     Merge branch 'fix/workspace-retry'
+| | 
+| * commit b9eef9bf25b601fae1e4904e2c9ee4aabbaabd1f
+|/  Author: Kokaro233
+|   Date:   2026-11-26 01:16:09 +0800
+|   
+|       In this step, I added a retry option when the workspace fails to load. If a request hits the rate limit, it waits for the cooldown required by the server. I can then click Reload instead of getting stuck on the error page.
+|   
+*   commit 59ad2199f7a2c478f77e84e74ea413933a09304b
+|\  Author: Kokaro233
+| | Date:   2026-11-26 01:13:57 +0800
+| | 
+| |     Merge branch 'fix/frontend-integration-polish'
+| | 
+| * commit 1bc01469680bae62414e8bad8be634fca0e07b20
+|/  Author: Kokaro233
+|   Date:   2026-11-26 01:13:57 +0800
+|   
+|       In this step, I adjusted the sign-in panel and Cipher bubble positions, and added the account avatar menu and narrow-screen navigation after sign-in. I also added script loading restrictions, protection against embedding, and private page cache settings. All 10 local checks, 18 live API integration checks and the page build passed. I checked the customer workspace, sign-in methods, active sessions, security records and details dialog in the browser. I also checked the production build's script nonces and security response headers. Staff, administrator and demo mode acceptance still need to continue.
+|   
+*   commit 337a4f05135666e332df509df21885979e4d5a12
+|\  Author: Kokaro233
+| | Date:   2026-11-26 01:00:50 +0800
+| | 
+| |     Merge branch 'feat/staff-admin-ui-v3'
+| | 
+| * commit 1d14cbcc5b24c14115753b852931860c6b1c1f6c
+|/  Author: Kokaro233
+|   Date:   2026-11-26 01:00:50 +0800
+|   
+|       In this step, I changed the staff customer lookup so I enter a customer ID first, then view the permitted masked details. I added email, role and account status filters for administrators, put user details and access controls together, and connected the real audit details and archive status. The administrator session page makes it clear that it can currently only revoke all sessions for the selected user and does not show a made-up device list. All 8 local checks and the page build passed. Browser integration checks for staff and administrators still need to be completed.
+|   
+*   commit 93bce7052a926d2deb89b6e7d85a8fdcecf26794
+|\  Author: Kokaro233
+| | Date:   2026-11-25 19:08:22 +0800
+| | 
+| |     Merge branch 'fix/verification-resend-ui'
+| | 
+| * commit 4c703cf50d32d410763c5c09a82b58c29134798f
+|/  Author: Kokaro233
+|   Date:   2026-11-25 19:08:11 +0800
+|   
+|       In this step, I moved the resend verification code button below the code field and added the waiting time and tips for missing emails. I also made the sign-in verification page clearer: it needs the code from the authenticator app and does not send an email. Cipher on the home page now explains that clicking him starts the security overview and guided tour. The page checks and build both passed.
+|   
+*   commit e21411fafae20f0ebd7ebcf3cd07aa6d7f77bf25
+|\  Author: Kokaro233
+| | Date:   2026-11-25 16:14:57 +0800
+| | 
+| |     Merge branch 'fix/pending-registration-resend'
+| | 
+| * commit 9d2801f76a5fde860626bc2d70f9dd82b2df65f1
+|/  Author: Kokaro233
+|   Date:   2026-11-25 16:14:57 +0800
+|   
+|       In this step, I fixed verification codes not being resent when registering again. If the email hasn't been verified yet, registering again after the cooldown sends a new code, and the old code no longer works. The existing name, password and permissions won't be overwritten, and verified accounts won't be registered again. I ran the tests with PostgreSQL and Redis, and all 39 passed.
+|   
+*   commit a84d25cc8eb1cc35e3d83f1b0c022dce8a4f790a
+|\  Author: Kokaro233
+| | Date:   2026-11-25 16:02:15 +0800
+| | 
+| |     Merge branch 'feat/account-security-v3'
+| | 
+| * commit 42e6ae1cee0391d69df1b210fbd9cd3d7d5f5752
+|/  Author: Kokaro233
+|   Date:   2026-11-25 16:02:15 +0800
+|   
+|       In this step, I connected the customer workspace and Account Security pages. Sign-in methods, active sessions and security records are all read from the backend. Changing the password or updating recovery codes requires another check of the current password and authenticator. Session revocation waits for the backend to confirm before refreshing the list. When a session becomes invalid, the page clears the previous private content and asks for sign-in again. I also added local tests for the allowed API paths. Integration and browser acceptance checks are still pending.
+|   
+*   commit 7009a895fcbe0fc933a60c82bc624d95b12cde1a
+|\  Author: Kokaro233
+| | Date:   2026-11-25 15:52:50 +0800
+| | 
+| |     Merge branch 'feat/authentication-v3'
+| | 
+| * commit 7df6a894d0ba4e7a5f06d5fcac8b0fc487950273
+|/  Author: Kokaro233
+|   Date:   2026-11-25 15:52:50 +0800
+|   
+|       In this step, I connected the email verification, authenticator setup, recovery code and MFA sign-in pages, and added Cipher's explanations for each step. The verification code now appears in six boxes, and the workspace only opens after verification passes. I put the short-lived verification credentials in an encrypted HttpOnly Cookie and ran a real sign-in over local HTTPS, confirming that old credentials cannot be reused and access is rejected if the Cookie is changed or after signing out.
+|   
+*   commit 2b8bad9308ceeee73b3b6fa2ff001c4e90815809
+|\  Author: Kokaro233
+| | Date:   2026-11-25 12:06:11 +0800
+| | 
+| |     Merge branch 'feat/web-foundation-v3'
+| | 
+| * commit ece09350b6754b1aa8806d20a369d0daf44cd3aa
+|/  Author: Kokaro233
+|   Date:   2026-11-25 12:06:11 +0800
+|   
+|       In this step, I changed the SecureFin home page to the dark purple style in the design and adjusted the login panel, buttons and Cipher's position. I added a default welcome bubble, up-and-down hovering and glowing guidance, and added the Google icon. Registration now starts with a name and email, with the password set during email verification and password requirements and live checks shown. I also connected the webpage to the local backend and checked requests from the wrong origin, invalid input and access without signing in. The page build passed too.
+|   
+*   commit 938735b3361f4f7d2f1fa105264eb93f50678707
+|\  Author: Kokaro233
+| | Date:   2026-11-25 10:47:55 +0800
+| | 
+| |     Merge branch 'feat/web-pixel-assets'
+| | 
+| * commit e5e65504c12c04fa26aa8876d227b54935850e8f
+|/  Author: Kokaro233
+|   Date:   2026-11-25 10:47:55 +0800
+|   
+|       In this step, I made the website's UI artwork, including shields, devices, identity cards, bank cards, small icons, button backgrounds and form borders. I exported them as separate transparent images and checked their edges on dark, white and black backgrounds. I also added a purple header line with a star at each end. The website keeps the original background, while real webpage controls and API responses provide the text, interactions and status.
+|   
+*   commit 165275f75a4492314e09de7729193c786a9febaf
+|\  Author: Kokaro233
+| | Date:   2026-11-25 10:39:54 +0800
+| | 
+| |     Merge branch 'feat/cipher-animation-assets'
+| | 
+| * commit e7623bd6a8d6ff9d1d45d5b8cbd014881fa5a231
+|/  Author: Kokaro233
+|   Date:   2026-11-25 10:39:54 +0800
+|   
+|       In this step, I made Cipher's eight actions into continuous animations. Each action starts and ends with the original image, and I kept the complete lossless frames and GIFs. I checked the transparent edges, frame durations and all 64 action transitions, then confirmed they could play on a webpage.
+|   
+*   commit d7ee309efd61f73186f46f0dfaa8c3048c66edfc
+|\  Author: Kokaro233
+| | Date:   2026-11-25 03:47:17 +0800
+| | 
+| |     Merge branch 'fix/emailjs-live-acceptance'
+| | 
+| * commit ca852d198e025c45657175b85d6079e6261c5896
+|/  Author: Kokaro233
+|   Date:   2026-11-25 03:46:52 +0800
+|   
+|       In this step, I corrected the EmailJS sending configuration and updated the test script. That way, even if the webpage does not receive the password reset result, the new test password will not be lost.
+|   
+*   commit fc38f5cbea2f9c6d4a1d62497e1b4eee382e1101
+|\  Author: Kokaro233
+| | Date:   2026-11-25 03:28:06 +0800
+| | 
+| |     Merge branch 'fix/backend-review-v2'
+| | 
+| * commit 248461f2b76c841b22c5b0b6c1c1d6ee73acf8c8
+|/  Author: Kokaro233
+|   Date:   2026-11-25 03:27:02 +0800
+|   
+|       In this step, I fixed more of the backend issues found in the second review. I ran all three roles through the full login flow, then tested session revocation, permission changes and password reset. I made Redis failures return consistent responses, changed how the mail worker claims and retries tasks, and gave cleanup its own permissions. I also added the configuration template, run instructions, notes on the Q2 implementation differences and source export, and recorded which parts were tested and which still need independent retesting.
+|   
+*   commit d21fecb71c9b7b19b4a6507504cd247025b89ed9
+|\  Author: Kokaro233
+| | Date:   2026-11-25 00:32:04 +0800
+| | 
+| |     Merge branch 'fix/backend-remediation'
+| | 
+| * commit 1b620e578002affcb6b2d2a1562ce6d90dd7f702
+|/  Author: Kokaro233
+|   Date:   2026-11-25 00:32:01 +0800
+|   
+|       In this step, I fixed the issues found in the SecureFin backend review and added fresh verification for sensitive actions, recovery code regeneration and retries for failed email delivery. Audit records can now be sent to Backblaze B2 by a separate worker, and I tested that locked versions cannot be deleted or have their retention period shortened. I also added a local TLS 1.3 ingress, fixed known vulnerabilities in the API, database and Redis images, and ran database recovery and backend checks. I recorded what has passed acceptance checks and what still needs integration testing separately.
+|   
+*   commit b74520e05047c9d6e34c79501e6346e1625cad72
+|\  Author: Kokaro233
+| | Date:   2026-11-24 16:55:02 +0800
+| | 
+| |     Merge branch 'fix/remove-aws-dependencies'
+| | 
+| * commit 0fa434b9c7c31fa39c7cbed5397588115904dc20
+|/  Author: Kokaro233
+|   Date:   2026-11-24 16:55:02 +0800
+|   
+|       Because AWS could not be used properly, and a business domain was needed to leave sandbox mode. So I changed the AWS-related code and deployment configuration that I had connected earlier. Signing and MFA encryption now use locally stored keys, and the backend runs separately with Docker Compose. Audit records are now stored in PostgreSQL, and email continues to use EmailJS. The configuration and code checks have been run, and integration checks will be done together at the end.
+|   
+*   commit 1904a33c739f009c5043364b5452fa072b17fd10
+|\  Author: Kokaro233
+| | Date:   2026-11-24 16:16:37 +0800
+| | 
+| |     Merge branch 'infra/private-backend'
+| | 
+| * commit de6f264ed7a6ed7d7ad7a6120c1569c282d80165
+|/  Author: Kokaro233
+|   Date:   2026-11-24 16:16:37 +0800
+|   
+|       For this step, I packaged SecureFin's backend into a Docker image and also prepared the configuration for private deployment on AWS. I made sure the API and audit worker can run separately and independently. Then the gateway first checks which service is calling, and after that the backend verifies the user's session. I built the image once on my own machine.
+|   
+*   commit 1ae73f8a4d24a42f45dfba8e8109abd9bb407011
+|\  Author: Kokaro233
+| | Date:   2026-11-24 16:00:04 +0800
+| | 
+| |     Merge branch 'feat/audit-trail'
+| | 
+| * commit 8273bc967686a1c5957d7c92d18bf1d5e0dd7192
+|/  Author: Kokaro233
+|   Date:   2026-11-24 16:00:04 +0800
+|   
+|       For this step, I connected SecureFin's security audit logging. Logins, denied access, password changes, and session revocations will all leave records. When records need to be looked up, I use the request ID. Records are stored in PostgreSQL first, then sent to S3 by the background worker. They are only marked as archived after the records are confirmed to be locked. If sending fails, it will try again.
+|   
+*   commit e29df6ff6e8564331d58784d308f15b7c7ead51d
+|\  Author: Kokaro233
+| | Date:   2026-11-24 15:46:22 +0800
+| | 
+| |     Merge branch 'feat/security-controls'
+| | 
+| * commit 3da3c7427f754c0baa88ccca2b05be4dee956bb7
+|/  Author: Kokaro233
+|   Date:   2026-11-24 15:46:22 +0800
+|   
+|       For this step, I added request size and format limits to SecureFin's backend. If a request is too large or the format is wrong, the backend will block it. Errors return a consistent message and a request ID. At the same time, I also documented the rate limits for login and verification codes, so everything can be checked together at the end.
+|   
+*   commit 284a9815b74a4335afdb2a20e7f3233da8379a4a
+|\  Author: Kokaro233
+| | Date:   2026-11-24 15:23:40 +0800
+| | 
+| |     Merge branch 'fix/bind-email-verification'
+| | 
+| * commit eff6250a8cea657dc13d83b5b06e987859eaeed9
+|/  Author: Kokaro233
+|   Date:   2026-11-24 15:23:40 +0800
+|   
+|       Set the password after email verification
+|   
+*   commit df68025a79433f99498fae61e0a05e0ec7647fe2
+|\  Author: Kokaro233
+| | Date:   2026-11-24 15:08:30 +0800
+| | 
+| |     Merge branch 'fix/emailjs-verification'
+| | 
+| * commit 7d9a9899e4b58dda8e87604d3d0f46fb912d268b
+|/  Author: Kokaro233
+|   Date:   2026-11-24 15:08:30 +0800
+|   
+|       I switched email delivery from AWS SES to EmailJS, because SES could not leave sandbox mode without a business domain. Registration codes and password reset emails now go through EmailJS, and I updated the tests to match.
+|   
+*   commit 70b0d04f346c4145f8a34d73a14a4a3e2e009a8e
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:29:06 +0800
+| | 
+| |     Merge branch 'feat/web-staff-admin'
+| | 
+| * commit ecad486b796dd4bed94b3c34f0675fd51db05fe7
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:29:05 +0800
+|   
+|       For this step, I built the staff and administrator workspaces. Staff can look up masked customer details, and administrators can filter users and change roles, account status and sessions. I also updated the request forwarding for these pages.
+|   
+*   commit 3271109314be5d0ed342d3be8bba1edbe2ea1f36
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:27:28 +0800
+| | 
+| |     Merge branch 'feat/web-customer-security'
+| | 
+| * commit 90a64ec766ef99d46f976d7adcc6f90321e91bf2
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:27:28 +0800
+|   
+|       In this step, I built the customer workspace and the Account Security page. Customers can see their sample account, sign-in methods and active sessions, and must verify again before a sensitive change. I also added the backend endpoints these pages need.
+|   
+*   commit 6b8369796b054af2389216747cdaacb4b6b0f664
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:24:51 +0800
+| | 
+| |     Merge branch 'feat/web-authentication'
+| | 
+| * commit c32cc5bd42ab6e6bae0d2bca0c643c6f78ca413c
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:24:51 +0800
+|   
+|       Next, I connected the sign-in, registration and MFA pages to the backend. The web server forwards these requests to the gateway, so the browser never calls the API directly.
+|   
+*   commit c082d19ca6e38110ccc4918270934cd1b51e94cd
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:23:11 +0800
+| | 
+| |     Merge branch 'feat/web-foundation'
+| | 
+| * commit e87164e588674c022097bde8724fb497b2e2c964
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:23:11 +0800
+|   
+|       In this step, I set up the web app's base layout, including the shared header, the SecureFin page frame and the first styles. The home page now uses this layout.
+|   
+*   commit de2f5c9420854a5a9da427c6d41b77d98da0cf3b
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:22:33 +0800
+| | 
+| |     Merge branch 'feat/access-control'
+| | 
+| * commit 8002a9fd4f35247591124840a3395c6428c16e9a
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:22:33 +0800
+|   
+|       For this step, I separated the responsibilities of customers, internal support staff, and system administrators. I ran through it once and confirmed that customers cannot see other people's accounts, and internal support staff cannot access administrator endpoints either. Administrators have to verify again before changing permissions. After the change, the original sessions cannot continue to be used either.
+|   
+*   commit 57c9644269ec586d3249552632edbf35f4bfcc27
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:18:16 +0800
+| | 
+| |     Merge branch 'feat/session-management'
+| | 
+| * commit c86804fbe2665e46d0785d2079feb64d67bc92d3
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:18:16 +0800
+|   
+|       Next, I hooked up the login session after MFA. I ran through it once and made sure the token stops working if it’s been changed, if it’s expired, or after logout. Login also fails when Redis is unreachable, and JavaScript on the page can’t read the session cookie. Really secure!
+|   
+*   commit ead813a1dbfb9ecb844d0a6f8f9daf21c8328c88
+|\  Author: Kokaro233
+| | Date:   2026-11-24 01:10:32 +0800
+| | 
+| |     Merge branch 'feat/mfa'
+| | 
+| * commit 237a7aa9afc7d8cf7e85d46674559be066120692
+|/  Author: Kokaro233
+|   Date:   2026-11-24 01:10:32 +0800
+|   
+|       For step four, I hooked up scanning a QR code to set up the authenticator, entering a code to log in, and using recovery codes. I ran through it once and made sure you can’t use the same verification code again, and even if you submit a recovery code twice at the same time, it only works once.
+|   
+*   commit c75d67a1f7b96f980855729400a0531cddefa5a6
+|\  Author: Kokaro233
+| | Date:   2026-11-23 23:39:41 +0800
+| | 
+| |     Merge branch 'feat/authentication'
+| | 
+| * commit 6d541a215057ed26f50e12c368670781429e2958
+|/  Author: Kokaro233
+|   Date:   2026-11-23 23:39:41 +0800
+|   
+|       Next, I connected SecureFin’s registration, email verification, password login, and password reset. I ran through the flow with PostgreSQL and Redis and confirmed:
+|       1. Old verification codes can’t be reused
+|       2. Too many attempts get blocked
+|       3. Even if the password is correct, you still have to go through MFA (just as strict as the `authentication` required by Taylor’s MyTimes and Campus Central login systems)
+|   
+*   commit 6e621db528975be788062646f4e23bfa9f027602
+|\  Author: Kokaro233
+| | Date:   2026-11-23 23:30:32 +0800
+| | 
+| |     Merge branch 'feat/data-foundation'
+| | 
+| * commit dca6157146dac4e74a63936406fb58dfd297947d
+|/  Author: Kokaro233
+|   Date:   2026-11-23 23:30:32 +0800
+|   
+|       In the second step, I set up the database and API foundation for SecureFin. I used PostgreSQL to verify migrations from an empty database, rollbacks, and permissions for both accounts. I also checked invalid requests and user responses to make sure sensitive fields are safe.
+|   
+* commit 0b8c3d0a4a95137956211310976ca7986a7551e3
+  Author: Kokaro233
+  Date:   2026-11-23 23:23:17 +0800
+  
+      For this step, I set up the local development environment for SecureFin so the API and web app can each start on their own. I also verified that PostgreSQL and Redis both work!
+  
