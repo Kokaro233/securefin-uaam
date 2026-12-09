@@ -98,7 +98,7 @@ export function MfaForm({ pending, send, onVerified, onEnrolled, cancel }: {
       {!enrollment && !recovery && <p className="muted">Open the authenticator app you linked earlier and enter the six-digit code for SecureFin. This step does not send an email. If your authenticator is temporarily unavailable, use a saved recovery code.</p>}
       {error && <p role="alert">{error}</p>}
       {enrollment && !setup ? (
-        <div ref={setupAnchor}><button type="button" disabled={busy} onClick={start}>Show setup QR code</button></div>
+        <div ref={setupAnchor} className="setup-start"><button type="button" disabled={busy} onClick={start}>Show setup QR code</button></div>
       ) : (
         <>
           {setup && (

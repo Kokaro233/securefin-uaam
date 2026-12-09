@@ -1,3 +1,15 @@
+*   commit 37411580cad25d588707b1a77fc4918b7f0f8889
+|\  Author: Kokaro233
+| | Date:   2026-12-01 19:21:47 +0800
+| | 
+| |     Merge branch 'docs/git-log-export'
+| | 
+| * commit 1ebf580795f28d7ba7f244cc2c0c7f04d17c8e03
+|/  Author: Kokaro233
+|   Date:   2026-12-01 19:21:47 +0800
+|   
+|       In this step, I added the Git_Log_Export folder with an export of the commit history, and updated the README to explain it
+|   
 *   commit a2006661667f770e17c6771c8513ec60386b7855
 |\  Author: Kokaro233
 | | Date:   2026-11-28 21:10:19 +0800
