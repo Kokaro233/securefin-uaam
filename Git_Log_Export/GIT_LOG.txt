@@ -1,3 +1,15 @@
+*   commit 0086b34d13dfc8c189d0eb5290e2283e2e79395d
+|\  Author: Kokaro233
+| | Date:   2026-12-09 11:30:50 +0800
+| | 
+| |     Merge branch 'fix/center-setup-button'
+| | 
+| * commit 872efbee09d345a0d81a015102e289fa13602fb8
+|/  Author: Kokaro233
+|   Date:   2026-12-09 11:30:50 +0800
+|   
+|       In this step, I centred the Show setup QR code button on the authenticator setup page, so it lines up with the title above it
+|   
 *   commit 37411580cad25d588707b1a77fc4918b7f0f8889
 |\  Author: Kokaro233
 | | Date:   2026-12-01 19:21:47 +0800

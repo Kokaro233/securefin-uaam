@@ -43,8 +43,8 @@ function locate(target: HTMLElement | undefined, bubble: HTMLElement | null, act
   const top = auth ? oy + 16 : Math.max(oy + 16, (document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0) + 12);
   const clampY = (y: number, height: number) => Math.max(top, Math.min(y, oy + vh - height - 16));
   const controls = [...document.querySelectorAll<HTMLElement>("main input, main button, main select, main a, .sidebar a, .sidebar button, .topbar a, .topbar button")].filter(visible).map(box);
-  // I also count headings, text and pictures as obstacles, just with a lower weight than buttons, so they stay readable.
-  const content = [...document.querySelectorAll<HTMLElement>("main h1, main h2, main h3, main p, main dt, main dd, main small, main img, main .badge, main .protection-row, main .method-row, main .session-row, main .timeline-event, .sidebar-account")].filter(visible).map(box);
+  // I also count headings, text, pictures and recovery codes as obstacles, just with a lower weight than buttons, so they stay readable.
+  const content = [...document.querySelectorAll<HTMLElement>("main h1, main h2, main h3, main p, main dt, main dd, main small, main img, main .badge, main .protection-row, main .method-row, main .session-row, main .timeline-event, main .recovery-code-grid li, .sidebar-account")].filter(visible).map(box);
   const columns = Math.ceil(vw / 32), grid = auth ? [] : Array.from({ length: columns * Math.ceil(vh / 32) }, (_, i) => ({ x: ox + (i % columns) * 32, y: oy + Math.floor(i / columns) * 32 }));
   const covered = (p: Box) => controls.reduce((sum, item) => sum + overlap(p, item), 0) + content.reduce((sum, item) => sum + overlap(p, item) * .6, 0);
   const sprite: Box = { x: auth && !mobile ? clampX((verification ? vw * .12 : vw * .255) - size / 2, size) : clampX(vw - size - 24, size), y: clampY(auth && !mobile ? vh * .56 - size * .45 : vh - size - 20, size), width: size, height: size * 1199 / 1312 };
